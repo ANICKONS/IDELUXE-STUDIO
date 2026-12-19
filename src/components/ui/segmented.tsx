@@ -105,7 +105,7 @@ export function Segmented<T extends string>({
             {o.icon}
             {o.label}
             {o.count !== undefined && (
-              <span className={cn("font-mono text-[10.5px] tabular-nums transition-colors", active ? "text-accent-soft" : "text-dim")}>{o.count}</span>
+              <span className={cn("font-mono text-[11.5px] tabular-nums transition-colors", active ? "text-accent-soft" : "text-dim")}>{o.count}</span>
             )}
           </button>
         );

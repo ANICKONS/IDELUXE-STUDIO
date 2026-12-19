@@ -1,6 +1,6 @@
 import { ArrowUpRight, Quote, Star } from "lucide-react";
 import { Avatar } from "@/components/ui/avatar";
-import { reviewExcerpt, topicLabel, type Review } from "@/content/reviews";
+import { topicLabel, type Review } from "@/content/reviews";
 import { formatMonth } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
@@ -76,27 +76,3 @@ export function ReviewCard({ review: r, className }: { review: Review; className
   );
 }
 
-/**
- * A short review on the running strip in «Обо мне», compact so the card stays low: the avatar,
- * then who and the stars, and under them one line of the review.
- */
-export function ReviewChip({ review: r }: { review: Review }) {
-  return (
-    // Plain blocks, not a figure: the strip is decorative (the full reviews are in «Отзывы»)
-    // As wide as its line (up to 34rem), like the clients' pills above: short reviews fit whole
-    <div className="glass-soft relative flex w-max max-w-[34rem] min-w-[17rem] items-center gap-3 rounded-2xl py-3 pr-4 pl-3">
-      <Avatar name={r.name} src={r.avatar} size={34} />
-      <div className="min-w-0 flex-1">
-        <p className="flex items-center gap-2 text-[12.5px] leading-tight">
-          <span className="min-w-0 truncate">
-            <span className="font-semibold text-fg">{r.name}</span>
-            {r.role && <span className="text-dim"> · {r.role}</span>}
-          </span>
-          {r.sample && <SampleMark className="shrink-0 py-0 text-[10.5px]" />}
-          {r.rating && <Stars value={r.rating} size={11} className="ml-auto shrink-0" />}
-        </p>
-        <p className="mt-1 truncate text-[13.5px] leading-snug text-fg/90">«{reviewExcerpt(r, 70)}»</p>
-      </div>
-    </div>
-  );
-}

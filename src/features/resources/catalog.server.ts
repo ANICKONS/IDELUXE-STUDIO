@@ -1,24 +1,33 @@
 import "server-only";
-import { ADDON_YEAR, addons, installSteps, programs, type AddonEntry, type BuildEntry, type CollectionEntry, type ProgramEntry } from "@/content/resources";
+import { resourceDownloadHref } from "@/config/routes";
+import type { OS } from "@/content/resource-taxonomy";
+import { ADDON_YEAR, installSteps, type AddonEntry, type BuildEntry, type CollectionEntry, type ProgramEntry } from "@/content/resources";
 import type { Addon, AddonItem, Build, Catalog, CollectionItem, Compat, ProgramItem } from "@/features/resources/types";
 import { can, canOpenResource } from "@/lib/access-rules";
+import { getResources } from "@/lib/server/content-store";
 import type { AccessInfo } from "@/types/session";
 
 /**
- * The catalog as this account may see it. Every item is listed (a locked one too: what it is and
- * where it works), but the direct links go out only with the items open to it — the browser never
- * gets a link it isn't entitled to. Fields are copied one by one (an allowlist), so whatever is
- * added to content/resources.ts later stays on the server until it's added here.
+ * The catalog as this account may see it (the items themselves: lib/server/content-store.ts).
+ * Every item is listed (a locked one too: what it is and where it works), but the direct links go
+ * out only with the items open to it — the browser never gets a link it isn't entitled to. Fields
+ * are copied one by one (an allowlist), so whatever is added to an item's shape later stays on the
+ * server until it's added here.
  */
 export function catalogFor(access: AccessInfo | null): Catalog {
-  const builds = (list: BuildEntry[], open: boolean, compat: Compat[]): Build[] =>
-    list.map((b) => ({
-      id: b.id,
-      label: b.label,
-      ...(b.hint ? { hint: b.hint } : {}),
-      compat: b.compat ?? compat,
-      ...(open && b.downloads ? { downloads: b.downloads } : {}),
-    }));
+  const { programs, addons } = getResources();
+  // An open item gets the site's own download links (app/api/resources/download), never the files' addresses
+  const builds = (itemId: string, list: BuildEntry[], open: boolean, compat: Compat[]): Build[] =>
+    list.map((b) => {
+      const systems = open ? (Object.keys(b.downloads ?? {}) as OS[]).filter((os) => b.downloads?.[os]) : [];
+      return {
+        id: b.id,
+        label: b.label,
+        ...(b.hint ? { hint: b.hint } : {}),
+        compat: b.compat ?? compat,
+        ...(systems.length ? { downloads: Object.fromEntries(systems.map((os) => [os, resourceDownloadHref(itemId, b.id, os)])) } : {}),
+      };
+    });
 
   const common = (e: ProgramEntry | AddonEntry) => ({
     id: e.id,
@@ -34,7 +43,7 @@ export function catalogFor(access: AccessInfo | null): Catalog {
 
   const program = (p: ProgramEntry): ProgramItem => {
     const open = canOpenResource(access, p);
-    return { ...common(p), kind: "program", form: "single", programId: p.programId, code: p.code, role: p.role, open, free: true, builds: builds(p.versions, open, []) };
+    return { ...common(p), kind: "program", form: "single", programId: p.programId, code: p.code, role: p.role, open, free: true, builds: builds(p.id, p.versions, open, []) };
   };
 
   const addon = (a: AddonEntry, collection?: string): AddonItem => {
@@ -51,6 +60,7 @@ export function catalogFor(access: AccessInfo | null): Catalog {
       open,
       free: a.free === true,
       builds: builds(
+        a.id,
         list,
         open,
         hosts.map((program) => ({ program, year: ADDON_YEAR })),

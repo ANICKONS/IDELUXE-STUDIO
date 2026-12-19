@@ -2,28 +2,25 @@ import Link from "next/link";
 import { ArrowUpRight, BadgeCheck, Check, Flame, Minus, Play, Trophy } from "lucide-react";
 import { Avatar } from "@/components/ui/avatar";
 import { learnSectionHref, lessonHref, routes } from "@/config/routes";
-import { categoryOf } from "@/content/tutorial-categories";
-import { planName, untilText } from "@/features/account/format";
+import { planName } from "@/features/account/format";
 import { PromoForm } from "@/features/account/promo-form";
 import { SignOutButton } from "@/features/account/sign-out-button";
 import { SectionGlyph } from "@/features/learn/glyphs";
 import type { LearnStats } from "@/features/learn/stats.server";
-import { returningOffer } from "@/content/plans";
 import { pluralRu } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import type { Viewer } from "@/types/session";
 
-/** The profile: account, what's open and until when, the promo code field, sign-out, achievements. */
+/** The profile: account, what it owns, the promo code field, sign-out, achievements. */
 export function ProfileView({ viewer, learn }: { viewer: Viewer; learn: LearnStats }) {
   const { user, access } = viewer;
   const rows: { label: string; active: boolean; detail: string }[] = [
-    { label: "IDX PACK", active: access.pack, detail: access.pack ? "Твой навсегда, с обновлениями" : "Не куплен" },
     {
-      label: "IDX PRO",
-      active: Boolean(access.proUntil) || access.admin,
-      detail: access.admin ? "Аккаунт администратора" : access.proUntil ? untilText(access.proUntil) : "Не активна",
+      label: "IDX BASE",
+      active: access.base,
+      detail: access.admin ? "Аккаунт администратора" : access.base ? "Туториалы, ресурсы и ассистент — навсегда" : "Не куплен",
     },
-    { label: "IDX LITE", active: Boolean(access.liteUntil), detail: access.liteUntil ? untilText(access.liteUntil) : "Не активна" },
+    { label: "IDX PACK", active: access.pack, detail: access.pack ? "Твой навсегда, с обновлениями" : "Не куплен" },
   ];
 
   return (
@@ -35,7 +32,7 @@ export function ProfileView({ viewer, learn }: { viewer: Viewer; learn: LearnSta
           <div className="mt-5 min-w-0 flex-1 lg:mt-0">
             <p className="kicker">Профиль</p>
             <h1 className="mt-2 truncate font-display text-3xl font-bold tracking-tight">{user.name}</h1>
-            <p className="mt-1 truncate text-sm text-muted">{user.email}</p>
+            <p className="mt-1 truncate text-sm text-muted">{user.telegramId ? "Вход через Telegram" : user.email}</p>
           </div>
           <SignOutButton className="mt-6 self-start lg:mt-0 lg:self-center" />
         </article>
@@ -71,10 +68,7 @@ export function ProfileView({ viewer, learn }: { viewer: Viewer; learn: LearnSta
         {/* Promo code */}
         <article className="glass arrive flex flex-col rounded-[2rem] p-7 sm:p-8 [--i:2]">
           <h2 className="font-display text-xl font-semibold">Промокод</h2>
-          <p className="mt-1 text-sm leading-relaxed text-muted">
-            Введи код — подписка продлится на его срок.
-            {returningOffer.enabled && ` Покупал IDX PACK раньше? Приветственный код на ${returningOffer.liteMonths} месяца LITE выдаёт бот.`}
-          </p>
+          <p className="mt-1 text-sm leading-relaxed text-muted">Введи код — и тариф из него откроется навсегда.</p>
           <PromoForm className="mt-6" />
         </article>
 
@@ -130,7 +124,7 @@ function Achievements({ learn }: { learn: LearnStats }) {
 
       <ul className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
         {learn.sections.map((s) => {
-          const c = categoryOf(s.slug);
+          const c = s.category;
           const complete = s.watched === s.total;
           return (
             <li key={s.slug}>
@@ -152,7 +146,7 @@ function Achievements({ learn }: { learn: LearnStats }) {
                         : { borderColor: "rgb(255 255 255 / 0.08)", color: "var(--color-dim)" }
                     }
                   >
-                    <SectionGlyph section={s.slug} size={15} />
+                    <SectionGlyph icon={c.icon} size={15} />
                   </span>
                   {complete && <BadgeCheck size={17} aria-hidden className="text-accent" />}
                 </span>

@@ -13,20 +13,24 @@ export type NavItem = {
 export type NavLink = { label: string; href: string };
 
 /**
- * Guest menu (the landing). «Главная», «Обо мне», «Платформа», «FAQ» are landing
- * anchors; «Тарифы» is a page. «Ресурсы» and «Туториалы» are for signed-in accounts (appNav).
+ * Guest menu (the landing). «Главная», «Showcase», «PACK», «BASE», «FAQ» are landing anchors;
+ * «Тарифы» is a page (the landing has no prices).
+ * «Ресурсы» and «Туториалы» are for signed-in accounts (appNav).
  * «Главная» leads to the very top: the header is in its full state and the whole first screen
- * (headline, editor, numbers) is visible. Each anchored block takes a whole screen on desktop
- * (`section-screen`), so a jump shows only that block; FAQ runs on into the final CTA.
+ * (headline, editor, buttons) is visible. The other anchors land their block right under the
+ * header; all blocks are one gap apart (--section-gap), FAQ runs on into the final CTA.
  */
 export const mainNav: NavItem[] = [
   { label: "Главная", href: anchorHref(landingAnchors.top), section: landingAnchors.home },
-  // IDELUXE is one person, so the block is «Обо мне»
-  { label: "Обо мне", href: anchorHref(landingAnchors.about), section: landingAnchors.about },
-  { label: "Платформа", href: anchorHref(landingAnchors.platform), section: landingAnchors.platform },
+  { label: "Showcase", href: anchorHref(landingAnchors.showcase), section: landingAnchors.showcase },
+  { label: "PACK", href: anchorHref(landingAnchors.pack), section: landingAnchors.pack },
+  { label: "BASE", href: anchorHref(landingAnchors.base), section: landingAnchors.base },
   { label: "FAQ", href: anchorHref(landingAnchors.faq), section: landingAnchors.faq },
   { label: "Тарифы", href: routes.pricing, highlight: true },
 ];
+
+/** Menu items that lead to a landing block ("/#…"), not to a page. */
+const isLandingAnchor = (item: NavItem) => item.href.startsWith(`${routes.home}#`);
 
 /**
  * Header menu for a signed-in account: "/" is its home then (proxy.ts), the landing's blocks are
@@ -48,7 +52,7 @@ export const appFooterLinks: NavLink[] = [
 /** Footer columns: landing blocks, then the pages. */
 export const footerNav: { title: string; links: NavLink[]; guestOnly?: boolean }[] = [
   // The landing's blocks: a signed-in account sees appFooterLinks here instead
-  { title: "Навигация", links: mainNav.filter((n) => n.section).map(({ label, href }) => ({ label, href })), guestOnly: true },
+  { title: "Навигация", links: mainNav.filter(isLandingAnchor).map(({ label, href }) => ({ label, href })), guestOnly: true },
   {
     title: "Платформа",
     links: [
@@ -62,13 +66,14 @@ export const footerNav: { title: string; links: NavLink[]; guestOnly?: boolean }
 export const legalNav: NavLink[] = [
   { label: "Публичная оферта", href: routes.legal.offer },
   { label: "Политика конфиденциальности", href: routes.legal.privacy },
+  { label: "Согласие на обработку данных", href: routes.legal.consent },
 ];
 
 /** Telegram links in the header menu and the mobile sheet. */
 export const telegramLinks = [
   { label: "Канал", hint: "Новости и анонсы", ...site.telegram.channel },
-  { label: "Бот", hint: "Покупка и доступ", ...site.telegram.bot },
-  { label: "Написать IDELUXE", hint: "Вопросы и занятия", ...site.telegram.personal },
+  { label: "Бот", hint: "Скидка для своих", ...site.telegram.bot },
+  { label: "Написать IDELUXE", hint: "Вопросы", ...site.telegram.personal },
 ];
 
 /** Telegram contacts in the footer. */

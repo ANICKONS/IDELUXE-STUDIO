@@ -8,10 +8,9 @@
  */
 
 export const LOOP = 16;
-export const FPS = 24;
+const FPS = 24;
 /** Sequence time (in the full showreel) of teaser t = 0. */
 export const SEQ_OFFSET = 27.3;
-export const SEQ_DURATION = 56.77;
 /** Tiles in /videos/editor-thumbs.jpg (one 112×63 frame per detected shot). */
 export const THUMB_TILES = 34;
 

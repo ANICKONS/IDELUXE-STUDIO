@@ -20,7 +20,7 @@ export function MeterBar({ barRef }: { barRef: React.Ref<HTMLSpanElement> }) {
     <span className="relative h-full w-2.5 overflow-hidden rounded-[2px] bg-white/[0.05]">
       <span
         ref={barRef}
-        className="absolute inset-0 origin-bottom bg-[linear-gradient(0deg,#93b2d4_0%,#93b2d4_55%,#e2b46e_78%,#f3f0ea_100%)]"
+        className="absolute inset-0 origin-bottom bg-[linear-gradient(0deg,#93b2d4_0%,#93b2d4_55%,#e2b46e_78%,#f3f0ea_100%)] will-change-transform"
         style={{ transform: "scaleY(0)" }}
       />
     </span>
@@ -68,7 +68,11 @@ export function Lane({ className, children }: { className?: string; children: Re
   return <div className={cn("relative rounded-md bg-white/[0.025]", className)}>{children}</div>;
 }
 
-/** A clip on a lane, placed by its start / end in a sequence of `total` seconds. */
+/**
+ * A clip on a lane, placed by its start / end in a sequence of `total` seconds. The active clip's
+ * ring comes on at once and only its brightness eases: a box-shadow transition runs on the main
+ * thread (a repaint every frame for each clip the playhead crosses), a filter one on the compositor.
+ */
 export function Block({
   start,
   end,
@@ -90,7 +94,7 @@ export function Block({
   return (
     <div
       className={cn(
-        "absolute inset-y-0 flex items-center gap-1 overflow-hidden rounded-[4px] border px-1 font-mono text-[9.5px] transition-[filter,box-shadow] duration-150",
+        "absolute inset-y-0 flex items-center gap-1 overflow-hidden rounded-[4px] border px-1 font-mono text-[9.5px] transition-[filter] duration-150",
         className,
         active && "z-10 shadow-[0_0_0_1px_rgb(255_255_255/0.75),0_0_14px_rgb(var(--rgb-accent)/0.5)] brightness-125",
       )}
@@ -112,10 +116,14 @@ export function Keyframe({ at }: { at: "left" | "right" }) {
   );
 }
 
-/** The playhead over the lanes (moved by transform from the view's rAF loop). */
+/**
+ * The playhead over the lanes (moved by transform from the view's frame loop). will-change: its own
+ * compositor layer, so moving it repaints nothing — without it every step repainted the clips
+ * under it and the page's root layer.
+ */
 export function Playhead({ playheadRef }: { playheadRef: React.Ref<HTMLDivElement> }) {
   return (
-    <div ref={playheadRef} className="pointer-events-none absolute inset-0">
+    <div ref={playheadRef} className="pointer-events-none absolute inset-0 will-change-transform">
       <div className="absolute top-0 bottom-0 left-0 w-px bg-accent-soft shadow-[0_0_8px_rgb(var(--rgb-accent)/0.8)]">
         <span className="absolute -top-0.5 left-1/2 h-2.5 w-3 -translate-x-1/2 rounded-b-[4px] bg-accent-soft" />
       </div>
@@ -146,10 +154,3 @@ export function startScrub(e: React.PointerEvent<HTMLElement>, to: (k: number) =
   area.addEventListener("pointerup", up);
   area.addEventListener("pointercancel", up);
 }
-
-/**
- * Short desktop screens (`short:`): the side panels take the monitor's height and clip whatever
- * doesn't fit (lower rows of the effect controls, the info list) — so the window is only as tall
- * as its program monitor and the whole hero fits the first screen.
- */
-export const SHORT_PANEL = "short:relative short:overflow-hidden short:[contain:size] short:[mask-image:linear-gradient(to_bottom,#000_82%,transparent)]";

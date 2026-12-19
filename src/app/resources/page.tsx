@@ -21,10 +21,10 @@ export default async function ResourcesPage() {
     <section className="px-4 pt-32 pb-8 sm:pt-36">
       <div className="mx-auto max-w-6xl">
         <header className="max-w-3xl">
-          <h1 className="arrive font-display text-[2.35rem] leading-[1.08] font-semibold tracking-tight text-balance sm:text-6xl">
+          <h1 className="arrive font-display text-[2.35rem] leading-[1.08] font-semibold tracking-tight text-balance sm:text-5xl">
             Программы, плагины <span className="text-gradient">и расширения</span>
           </h1>
-          <p className="arrive mt-5 max-w-2xl leading-relaxed text-pretty text-muted [--i:1] sm:text-lg">
+          <p className="arrive mt-3 max-w-2xl leading-relaxed text-pretty text-muted [--i:1]">
             Всё для монтажа в одном месте: где работает, как установить и где скачать.
           </p>
         </header>

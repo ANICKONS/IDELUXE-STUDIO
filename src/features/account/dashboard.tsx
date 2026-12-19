@@ -4,7 +4,7 @@ import { TelegramIcon } from "@/components/icons";
 import { lessonHref, routes } from "@/config/routes";
 import { site } from "@/config/site";
 import { freeTier, plans } from "@/content/plans";
-import { planName, untilText } from "@/features/account/format";
+import { planName } from "@/features/account/format";
 import { OpenChatButton } from "@/features/chat";
 import type { LearnStats } from "@/features/learn/stats.server";
 import { can, type Feature } from "@/lib/access-rules";
@@ -12,9 +12,9 @@ import { cn } from "@/lib/utils";
 import type { AccessInfo, Viewer } from "@/types/session";
 
 /**
- * «Моя студия» — "/" for a signed-in account (proxy.ts → app/home): the plan and how long it runs,
- * then the four parts of the platform, each open or showing what opens it. Rendered on the server
- * from the account's real access.
+ * «Моя студия» — "/" for a signed-in account (proxy.ts → app/home): the plan (bought for good) and
+ * what to add next, then the four parts of the platform, each open or showing what opens it.
+ * Rendered on the server from the account's real access.
  */
 export function Dashboard({ viewer, learn }: { viewer: Viewer; learn: LearnStats }) {
   const { user, access } = viewer;
@@ -24,8 +24,7 @@ export function Dashboard({ viewer, learn }: { viewer: Viewer; learn: LearnStats
     <section className="px-4 pt-32 pb-8 sm:pt-36">
       <div className="mx-auto max-w-6xl">
         <header>
-          <span className="eyebrow arrive">Моя студия</span>
-          <h1 className="arrive mt-5 font-display text-[2.35rem] leading-[1.08] font-semibold tracking-tight text-balance [--i:1] sm:text-6xl">
+          <h1 className="arrive font-display text-[2.35rem] leading-[1.08] font-semibold tracking-tight text-balance [--i:1] sm:text-6xl">
             Привет, <span className="text-gradient">{firstName}</span>
           </h1>
           <p className="arrive mt-4 max-w-2xl text-muted [--i:2] sm:text-lg">{lead(access)}</p>
@@ -48,31 +47,34 @@ export function Dashboard({ viewer, learn }: { viewer: Viewer; learn: LearnStats
 
 function lead(access: AccessInfo): string {
   if (access.admin) return "Аккаунт администратора: открыто всё.";
-  if (access.tier === "pro") return "Вся платформа открыта: туториалы, ресурсы и ассистент.";
-  if (access.tier === "lite") return "Открыт раздел «Ресурсы». Туториалы и ассистент — в IDX PRO.";
+  if (access.base && access.pack) return "Открыто всё: туториалы, ресурсы, ассистент и твой IDX PACK.";
+  if (access.base) return "Платформа открыта: туториалы, ресурсы и ассистент. Материалы — в IDX PACK.";
   return access.pack
-    ? "IDX PACK твой. Сайт в бесплатном режиме: вводные туториалы, программы и часть плагинов."
-    : "Бесплатный режим: вводные туториалы, программы и часть плагинов. Остальное открывают PACK и подписки.";
+    ? "IDX PACK твой. Сайт в бесплатном режиме: вводные туториалы, программы и часть плагинов. Остальное — в IDX BASE."
+    : "Бесплатный режим: вводные туториалы, программы и часть плагинов. Остальное открывают IDX BASE и IDX PACK.";
 }
 
 function openNow(access: AccessInfo): string[] {
   if (access.admin) return ["Туториалы, ресурсы и ассистент", "Материалы IDX PACK"];
-  if (access.tier === "pro") return plans.pro.bullets;
-  if (access.tier === "lite") return plans.lite.bullets;
+  if (access.base) return plans.base.bullets;
   return freeTier.bullets;
 }
 
+/** What to buy next: the plan(s) the account doesn't have yet. */
+function nextStep(access: AccessInfo): string | null {
+  if (access.admin || (access.base && access.pack)) return null;
+  if (access.base) return "Докупить PACK";
+  if (access.pack) return "Докупить BASE";
+  return "Выбрать тариф";
+}
+
 function PlanCard({ access }: { access: AccessInfo }) {
-  const until = access.tier === "pro" ? access.proUntil : access.tier === "lite" ? access.liteUntil : null;
-  const subscribed = access.tier !== "free" && !access.admin;
+  const next = nextStep(access);
   return (
-    <article className={cn("glass arrive flex flex-col rounded-[2rem] p-7 sm:p-8 [--i:3]", access.tier === "pro" && "plan-featured")}>
+    <article className={cn("glass arrive flex flex-col rounded-[2rem] p-7 sm:p-8 [--i:3]", access.base && access.pack && "plan-featured")}>
       <p className="kicker">Мой тариф</p>
       <h2 className="mt-3 font-display text-3xl font-bold tracking-tight">{planName(access)}</h2>
-      {until && <p className="mt-2 text-sm text-muted">{untilText(until)}</p>}
-      {access.tier === "pro" && access.liteUntil && access.liteUntil > (access.proUntil ?? 0) && (
-        <p className="mt-1 text-xs text-dim">Потом IDX LITE {untilText(access.liteUntil)}</p>
-      )}
+      {(access.base || access.pack) && !access.admin && <p className="mt-2 text-sm text-muted">Навсегда, без продлений</p>}
 
       {/* What the plan opens: the same lines as its card on /pricing */}
       <ul className="mt-6 space-y-2 border-t border-white/8 pt-6 text-[14.5px] text-muted">
@@ -90,15 +92,10 @@ function PlanCard({ access }: { access: AccessInfo }) {
       </p>
 
       <div className="mt-auto flex flex-col gap-2.5 pt-8 sm:flex-row lg:flex-col xl:flex-row">
-        {access.tier !== "pro" && !access.admin && (
+        {next && (
           <Link href={routes.pricing} className="btn btn-primary btn-md">
-            {access.tier === "lite" ? "Перейти на PRO" : "Открыть PRO"} <ArrowRight size={16} />
+            {next} <ArrowRight size={16} />
           </Link>
-        )}
-        {subscribed && (
-          <a href={site.telegram.bot.url} target="_blank" rel="noopener noreferrer" className="btn btn-glass btn-md">
-            <TelegramIcon size={16} /> Продлить
-          </a>
         )}
         <Link href={routes.profile} className="btn btn-glass btn-md">
           <Ticket size={16} /> Промокод
@@ -112,7 +109,7 @@ type TileProps = {
   feature: Feature;
   icon: React.ReactNode;
   title: string;
-  /** The tag on a locked tile: the plan that opens it (PRO includes LITE). */
+  /** The tag on a locked tile: the plan that opens it (FULL includes both). */
   plan: string;
   /** With access / without it. */
   text: [string, string];
@@ -122,23 +119,23 @@ const tiles: TileProps[] = [
   {
     feature: "tutorials",
     icon: <Clapperboard size={22} />,
-    plan: "PRO",
+    plan: "BASE",
     title: "Туториалы",
-    text: ["Все разборы по разделам и новые уроки.", "Вводные разборы открыты, все — в IDX PRO."],
+    text: ["Все разборы по разделам и новые выпуски.", "Вводные разборы открыты, все — в IDX BASE."],
   },
   {
     feature: "resources",
     icon: <Package size={22} />,
-    plan: "LITE",
+    plan: "BASE",
     title: "Ресурсы",
-    text: ["Программы, плагины и расширения с инструкциями.", "Программы и часть плагинов открыты, весь каталог — в LITE и PRO."],
+    text: ["Программы, плагины и расширения с инструкциями.", "Программы и часть плагинов открыты, весь каталог — в IDX BASE."],
   },
   {
     feature: "ai",
     icon: <Sparkles size={22} />,
-    plan: "PRO",
+    plan: "BASE",
     title: "ИИ-ассистент",
-    text: ["Вопрос по монтажу, экспорту или ошибке рендера — ответ сразу.", "Ассистент по монтажу 24/7 — в подписке IDX PRO."],
+    text: ["Вопрос по монтажу, экспорту или ошибке рендера — ответ сразу.", "Ассистент по монтажу 24/7 — в IDX BASE."],
   },
   {
     feature: "pack",
@@ -204,15 +201,15 @@ function TileAction({ feature, open }: { feature: Feature; open: boolean }) {
       </OpenChatButton>
     ) : (
       <Link href={routes.pricing} className={linkClass}>
-        Открыть с PRO <ArrowUpRight size={16} />
+        Открыть с BASE <ArrowUpRight size={16} />
       </Link>
     );
   }
   if (feature === "pack") {
-    // Pack files are handed out by the bot until downloads move to the site
+    // Pack files are handed out by IDELUXE until downloads move to the site
     return open ? (
-      <a href={site.telegram.bot.url} target="_blank" rel="noopener noreferrer" className={linkClass}>
-        <TelegramIcon size={14} /> Скачать в боте
+      <a href={site.telegram.personal.url} target="_blank" rel="noopener noreferrer" className={linkClass}>
+        <TelegramIcon size={14} /> Получить файлы
       </a>
     ) : (
       <Link href={routes.pricing} className={linkClass}>

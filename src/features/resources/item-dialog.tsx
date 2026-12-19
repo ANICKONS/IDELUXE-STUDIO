@@ -2,10 +2,10 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUpRight, Check, ChevronDown, ChevronRight, Copy, Download, Layers, Lock, LockOpen, Package, UserRoundPlus, X } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUpRight, Check, ChevronDown, ChevronRight, Copy, Download, Layers, Lock, LockOpen, Package, X } from "lucide-react";
 import { AppTile } from "@/components/ui/app-tile";
-import { registerHref, routes } from "@/config/routes";
-import { plans, type SubscriptionPlan } from "@/content/plans";
+import { routes } from "@/config/routes";
+import { plans } from "@/content/plans";
 import { addonKinds, formLabel, kindLabel, licenseLabel, osLabel, programName, type AddonKind, type OS } from "@/content/resource-taxonomy";
 import { countOf, FormGlyph, ItemIcon, itemTint, OsGlyph, sectionIcon, subtitle } from "@/features/resources/glyphs";
 import type { OsPref } from "@/features/resources/prefs";
@@ -639,7 +639,7 @@ function CopyPath({ path }: { path: string }) {
   );
 }
 
-const lite = plans.lite as SubscriptionPlan;
+const base = plans.base;
 
 /**
  * The download: the version (a program's year, an add-on's variant), the system, and the button —
@@ -680,7 +680,7 @@ function DownloadCard({
           label: (
             <>
               {b.label}
-              {b.hint && <span className="font-mono text-[10px] font-normal text-dim">{b.hint}</span>}
+              {b.hint && <span className="font-mono text-[11px] font-normal text-dim">{b.hint}</span>}
             </>
           ),
         }))}
@@ -729,19 +729,16 @@ function DownloadCard({
           <Locked
             icon={item.free ? <LockOpen size={16} /> : <Lock size={16} />}
             title={item.free ? "Бесплатно с аккаунтом" : "Скачивание — после входа"}
-            text={item.free ? "Создай аккаунт — и скачивай." : `Весь каталог — в IDX LITE от ${formatRub(lite.monthRub)} в месяц.`}
+            text={item.free ? "Войди через Telegram, Google или Яндекс — и скачивай." : `Весь каталог — в IDX BASE за ${formatRub(base.priceRub)}, разово.`}
           />
           <Link href={routes.login} className="btn btn-primary btn-md w-full">
             Войти <ArrowRight size={16} />
-          </Link>
-          <Link href={registerHref} className="btn btn-glass btn-md w-full">
-            <UserRoundPlus size={16} /> Создать аккаунт
           </Link>
         </>
       ) : (
         <>
           {versions}
-          <Locked icon={<Lock size={16} />} title="Открывается в IDX LITE" text={`Весь раздел «Ресурсы» — от ${formatRub(lite.monthRub)} в месяц, или в IDX PRO.`} />
+          <Locked icon={<Lock size={16} />} title="Открывается в IDX BASE" text={`Весь раздел «Ресурсы» и туториалы — ${formatRub(base.priceRub)}, разово и навсегда.`} />
           <Link href={routes.pricing} className="btn btn-primary btn-md w-full">
             Тарифы <ArrowRight size={16} />
           </Link>

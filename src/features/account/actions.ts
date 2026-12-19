@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { routes } from "@/config/routes";
-import { months } from "@/features/account/format";
+import { plans } from "@/content/plans";
 import { redeemPromoCode } from "@/lib/server/access";
 import { consumeDailyQuota } from "@/lib/server/rate-limit";
 import { getViewer } from "@/lib/server/session";
@@ -17,9 +17,10 @@ const reasons = {
   expired: "Срок действия промокода закончился.",
   used_up: "Этот промокод уже использован.",
   already: "Ты уже активировал этот промокод.",
+  owned: "Всё, что даёт этот промокод, у тебя уже есть.",
 } as const;
 
-/** Profile → «Промокод»: adds the code's subscription period to the signed-in account. */
+/** Profile → «Промокод»: gives the signed-in account the code's plan, for good. */
 export async function redeemPromo(_prev: PromoState, form: FormData): Promise<PromoState> {
   const viewer = await getViewer();
   if (!viewer) return { status: "error", message: "Сессия закончилась: войди в аккаунт ещё раз." };
@@ -33,5 +34,5 @@ export async function redeemPromo(_prev: PromoState, form: FormData): Promise<Pr
   // The account's pages show the new access right away
   revalidatePath(routes.profile);
   revalidatePath(routes.dashboard);
-  return { status: "ok", message: `Готово: IDX ${result.kind.toUpperCase()} на ${months(result.months)}.` };
+  return { status: "ok", message: `Готово: ${plans[result.plan].title} открыт навсегда.` };
 }

@@ -3,6 +3,7 @@ import { headers } from "next/headers";
 import { cache } from "react";
 import { getAccess } from "@/lib/server/access";
 import { getAuth } from "@/lib/server/auth";
+import { telegramIdFromEmail } from "@/lib/telegram-account";
 import type { Viewer } from "@/types/session";
 
 /**
@@ -19,7 +20,7 @@ export const getViewer = cache(async (): Promise<Viewer | null> => {
   if (!session) return null;
   const { user } = session;
   return {
-    user: { id: user.id, name: user.name, email: user.email, avatarUrl: user.image ?? null },
+    user: { id: user.id, name: user.name, email: user.email, avatarUrl: user.image ?? null, telegramId: telegramIdFromEmail(user.email) },
     access: getAccess(user.id, user.email),
   };
 });

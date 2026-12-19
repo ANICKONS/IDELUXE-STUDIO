@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { VideoAsset } from "@/config/media";
+import { readBootPhase, subscribeBoot } from "@/lib/boot";
 import { useMediaQuery } from "@/lib/hooks/use-media-query";
 import { readTransitHold, subscribeTransitHold } from "@/lib/transit-hold";
 import { readVideoHold, subscribeVideoHold } from "@/lib/video-hold";
@@ -15,7 +16,9 @@ function isLowData() {
 
 /**
  * Decorative looping video for backgrounds.
- * - Sources are attached only when the block approaches the viewport (lazy).
+ * - Sources are attached only once the preloader has opened (the page itself loads first) and the
+ *   block approaches the viewport; off-screen ones don't even preload (`preload="none"`) until
+ *   they come into view and start playing.
  * - Plays only while visible, pauses off-screen, while the reel player is open and during page
  *   switches (stops when the page starts leaving, starts once the new page has come in).
  * - prefers-reduced-motion / data saver → static poster (no motion for those who asked the OS for it).
@@ -53,6 +56,7 @@ export function BackgroundVideo({
   const videoRef = useRef<HTMLVideoElement>(null);
   const reducedMotion = useMediaQuery("(prefers-reduced-motion: reduce)");
   const held = useSyncExternalStore(subscribeVideoHold, readVideoHold, () => false);
+  const booted = useSyncExternalStore(subscribeBoot, () => readBootPhase() !== "loading", () => false);
   const transit = useSyncExternalStore(subscribeTransitHold, readTransitHold, () => false);
 
   const [near, setNear] = useState(false);
@@ -60,7 +64,7 @@ export function BackgroundVideo({
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState(false);
 
-  const active = near && !reducedMotion && !failed;
+  const active = near && booted && !reducedMotion && !failed;
   const duotone = tone === "duotone";
 
   useEffect(() => {
@@ -72,7 +76,7 @@ export function BackgroundVideo({
         loadObserver.disconnect();
         if (!isLowData()) setNear(true);
       },
-      { rootMargin: "400px 0px" },
+      { rootMargin: "200px 0px" },
     );
     const playObserver = new IntersectionObserver(([entry]) => setVisible(entry.isIntersecting), { threshold: 0.01 });
     loadObserver.observe(el);
@@ -101,8 +105,9 @@ export function BackgroundVideo({
   return (
     <div ref={wrapRef} className={cn("pointer-events-none overflow-clip", className)}>
       <div aria-hidden className={cn("absolute inset-0 isolate", mediaClassName)}>
+        {/* Below the fold the poster waits until the block comes near (as the video does) */}
         {/* eslint-disable-next-line @next/next/no-img-element -- decorative poster, sized by CSS */}
-        <img src={video.poster} alt="" decoding="async" fetchPriority={priority ? "high" : "auto"} className={footageClass} />
+        <img src={video.poster} alt="" decoding="async" loading={priority ? "eager" : "lazy"} fetchPriority={priority ? "high" : "auto"} className={footageClass} />
         {active && (
           <video
             ref={(el) => {
@@ -114,7 +119,7 @@ export function BackgroundVideo({
             playsInline
             disablePictureInPicture
             disableRemotePlayback
-            preload={priority ? "auto" : "metadata"}
+            preload={priority ? "auto" : "none"}
             poster={video.poster}
             tabIndex={-1}
             onPlaying={() => setReady(true)}

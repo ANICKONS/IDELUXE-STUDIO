@@ -2,25 +2,26 @@
 
 import Link from "next/link";
 import { ArrowRight, CircleCheck, Lock, LockOpen } from "lucide-react";
-import { loginHref, registerHrefTo, routes } from "@/config/routes";
-import { tutorialCategories, type TutorialSection } from "@/content/tutorial-categories";
+import { loginHref, routes } from "@/config/routes";
+import { findCategory, type TutorialCategory } from "@/features/learn/categories";
 import { lessonsCount, SectionGlyph } from "@/features/learn/glyphs";
 import type { Audience } from "@/features/learn/types";
 import { NewYearSnowCap } from "@/features/new-year";
 import { pluralRu } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
-export type SectionPick = TutorialSection | "all";
+/** A section's slug, or «all». */
+export type SectionPick = string;
 
 /** Per section: lessons with the other filters applied, and how many of them are watched. */
 export type SectionCounts = Record<SectionPick, { total: number; watched: number }>;
 
-export const sectionTitle = (s: SectionPick) => (s === "all" ? "Все разборы" : tutorialCategories.find((c) => c.slug === s)!.title);
-export const sectionHint = (s: SectionPick) => (s === "all" ? "Все разделы по порядку" : tutorialCategories.find((c) => c.slug === s)!.hint);
+export const sectionTitle = (s: SectionPick, categories: readonly TutorialCategory[]) => (s === "all" ? "Все разборы" : findCategory(categories, s).title);
+export const sectionHint = (s: SectionPick, categories: readonly TutorialCategory[]) => (s === "all" ? "Все разделы по порядку" : findCategory(categories, s).hint);
 
-/** A section's icon in its own tint. */
-export function SectionIconTile({ section, active, size = "md" }: { section: SectionPick; active: boolean; size?: "sm" | "md" }) {
-  const tint = section === "all" ? "var(--rgb-accent)" : tutorialCategories.find((c) => c.slug === section)!.tint;
+/** A section's icon in its own tint («all» — in the accent's). */
+export function SectionIconTile({ category, active, size = "md" }: { category: TutorialCategory | "all"; active: boolean; size?: "sm" | "md" }) {
+  const tint = category === "all" ? "var(--rgb-accent)" : category.tint;
   return (
     <span
       aria-hidden
@@ -31,7 +32,7 @@ export function SectionIconTile({ section, active, size = "md" }: { section: Sec
       )}
       style={active ? { borderColor: `rgb(${tint} / 0.4)`, background: `rgb(${tint} / 0.14)`, color: `rgb(${tint})` } : undefined}
     >
-      <SectionGlyph section={section} size={size === "md" ? 17 : 14} />
+      <SectionGlyph icon={category === "all" ? "all" : category.icon} size={size === "md" ? 17 : 14} />
     </span>
   );
 }
@@ -42,6 +43,7 @@ export function SectionIconTile({ section, active, size = "md" }: { section: Sec
  * bottom, one line about what this account can watch.
  */
 export function Sidebar({
+  categories,
   section,
   counts,
   audience,
@@ -50,6 +52,7 @@ export function Sidebar({
   signedIn,
   onSection,
 }: {
+  categories: readonly TutorialCategory[];
   section: SectionPick;
   counts: SectionCounts;
   audience: Audience;
@@ -58,7 +61,7 @@ export function Sidebar({
   signedIn: boolean;
   onSection: (s: SectionPick) => void;
 }) {
-  const picks: SectionPick[] = ["all", ...tutorialCategories.map((c) => c.slug)];
+  const picks: SectionPick[] = ["all", ...categories.map((c) => c.slug)];
   return (
     <nav aria-label="Разделы туториалов" className="glass arrive relative rounded-[1.75rem] p-2 [--i:3] lg:sticky lg:top-[calc(var(--nav-space)+0.75rem)]">
       {/* New Year theme (features/new-year): a little snow on the panel */}
@@ -67,7 +70,7 @@ export function Sidebar({
       <ul className="space-y-1">
         {picks.map((s, i) => {
           const active = s === section;
-          const { total, watched } = counts[s];
+          const { total, watched } = counts[s] ?? { total: 0, watched: 0 };
           const done = signedIn && total > 0 && watched === total;
           return (
             <li key={s} className={cn(i === 1 && "mt-2 border-t border-white/6 pt-2")}>
@@ -81,10 +84,10 @@ export function Sidebar({
                   total === 0 && !active && "opacity-45",
                 )}
               >
-                <SectionIconTile section={s} active={active} />
+                <SectionIconTile category={s === "all" ? "all" : findCategory(categories, s)} active={active} />
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate text-[14.5px] font-semibold">{sectionTitle(s)}</span>
-                  {s !== "all" && <span className="block truncate text-[11.5px] text-dim">{sectionHint(s)}</span>}
+                  <span className="block truncate text-[14.5px] font-semibold">{sectionTitle(s, categories)}</span>
+                  {s !== "all" && <span className="block truncate text-[11.5px] text-dim">{sectionHint(s, categories)}</span>}
                 </span>
                 {signedIn ? (
                   <span
@@ -123,7 +126,7 @@ export function AccessNote({ audience, admin, introCount, className }: { audienc
       ) : audience === "free" ? (
         <p>
           {pluralRu(introCount, ["Открыт", "Открыты", "Открыты"])} {introCount} {pluralRu(introCount, ["вводный разбор", "вводных разбора", "вводных разборов"])}. Все
-          разборы и новые уроки — в IDX PRO.{" "}
+          разборы и новые выпуски — в IDX BASE.{" "}
           <Link href={routes.pricing} className={linkClass}>
             Тарифы <ArrowRight size={12} />
           </Link>
@@ -132,11 +135,7 @@ export function AccessNote({ audience, admin, introCount, className }: { audienc
         <p>
           Смотреть можно с аккаунтом: вводные разборы бесплатны.{" "}
           <Link href={loginHref(routes.learn)} className={linkClass}>
-            Войти
-          </Link>{" "}
-          или{" "}
-          <Link href={registerHrefTo(routes.learn)} className={linkClass}>
-            создать аккаунт
+            Войти <ArrowRight size={12} />
           </Link>
         </p>
       )}

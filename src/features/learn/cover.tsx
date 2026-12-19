@@ -1,5 +1,5 @@
-import { categoryOf, type TutorialSection } from "@/content/tutorial-categories";
 import { decorSrc } from "@/features/decor/assets";
+import type { TutorialCategory } from "@/features/learn/categories";
 import { cn } from "@/lib/utils";
 
 /** Where the object sits: its height (% of the cover), sideways and vertical offset (% of its own size). */
@@ -18,24 +18,24 @@ function seed(slug: string, salt: number): number {
 
 /**
  * A lesson's cover, 16:9, filling its box. Its own poster when it has one; otherwise drawn: the
- * section's light, its 3D object (content/tutorial-categories.ts → decor) floating at the side,
+ * section's light, its 3D object (features/learn/categories.ts → decor) floating at the side,
  * turned and placed by the slug, and the section's name as a big outlined word. `size`: "thumb" for
  * the small lists (no word), "stage" for the player before it starts (a safe frame on top).
  */
 export function LessonCover({
   slug,
-  section,
+  category: c,
   poster,
   size = "card",
   className,
 }: {
   slug: string;
-  section: TutorialSection;
+  /** The lesson's section (only its name, tint and object are used). */
+  category: Pick<TutorialCategory, "title" | "tint" | "decor">;
   poster?: string;
   size?: "thumb" | "card" | "stage";
   className?: string;
 }) {
-  const c = categoryOf(section);
   if (poster) {
     return (
       <span aria-hidden className={cn("absolute inset-0 block overflow-hidden bg-ink-900", className)}>

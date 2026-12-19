@@ -1,5 +1,6 @@
 import { homeRadius, planetGeometry } from "@/features/backdrop";
 import type { BackdropFrame } from "@/lib/backdrop-frame";
+import { bitmaps } from "@/features/new-year/snow";
 
 /*
  * Snowy fir trees standing on the planet's horizon, like on the Little Prince's asteroid (2D canvas,
@@ -239,10 +240,12 @@ export type PlanetTrees = {
 };
 
 export function createPlanetTrees(): PlanetTrees {
-  const layers = treeLayers();
-  const lights = COLORS.map((c) => glow(c));
-  const starGlow = glow("250 222 160");
-  const halo = glow("255 214 160", 0.6);
+  // Drawn dozens of times a frame: as bitmaps, not canvases (each canvas drawImage takes a snapshot
+  // of it). Order: the tree's layers, the star's glow, the halo, then one light per colour
+  const t = treeLayers();
+  const sprites: CanvasImageSource[] = [t.body, t.rim, t.snow, t.star, glow("250 222 160"), glow("255 214 160", 0.6), ...COLORS.map((c) => glow(c))];
+  bitmaps(sprites);
+  const [BODY, RIM, SNOW, STAR, STAR_GLOW, HALO, LIGHT0] = [0, 1, 2, 3, 4, 5, 6];
 
   /** Where along the limb each tree stands: angle from the top of the disc, clockwise, rad. */
   let angles: number[] | null = null;
@@ -299,17 +302,17 @@ export function createPlanetTrees(): PlanetTrees {
         // A faint warm halo of its lights over the atmosphere
         ctx.globalCompositeOperation = "lighter";
         ctx.globalAlpha = 0.14;
-        ctx.drawImage(halo, -70, -BASE_Y * 0.62 - 60, 140, 120);
+        ctx.drawImage(sprites[HALO], -70, -BASE_Y * 0.62 - 60, 140, 120);
         ctx.globalCompositeOperation = "source-over";
 
         ctx.globalAlpha = 1;
-        ctx.drawImage(layers.body, -BASE_X, -BASE_Y, SW, SH);
+        ctx.drawImage(sprites[BODY], -BASE_X, -BASE_Y, SW, SH);
         ctx.globalAlpha = 0.25 + 0.6 * lit;
-        ctx.drawImage(layers.rim, -BASE_X, -BASE_Y, SW, SH);
+        ctx.drawImage(sprites[RIM], -BASE_X, -BASE_Y, SW, SH);
         ctx.globalAlpha = 0.85 + 0.15 * lit;
-        ctx.drawImage(layers.snow, -BASE_X, -BASE_Y, SW, SH);
+        ctx.drawImage(sprites[SNOW], -BASE_X, -BASE_Y, SW, SH);
         ctx.globalAlpha = 1;
-        ctx.drawImage(layers.star, -BASE_X, -BASE_Y, SW, SH);
+        ctx.drawImage(sprites[STAR], -BASE_X, -BASE_Y, SW, SH);
 
         // Its lights and the star's glow, added on top
         ctx.globalCompositeOperation = "lighter";
@@ -318,12 +321,12 @@ export function createPlanetTrees(): PlanetTrees {
           const tw = 0.5 + 0.5 * Math.sin(t * (1.1 + (j % 4) * 0.37) + j * 1.9);
           ctx.globalAlpha = 0.45 + 0.55 * tw;
           const size = 7.5 + tw * 2.5;
-          ctx.drawImage(lights[j % lights.length], lx - BASE_X - size / 2, ly - BASE_Y - size / 2, size, size);
+          ctx.drawImage(sprites[LIGHT0 + (j % COLORS.length)], lx - BASE_X - size / 2, ly - BASE_Y - size / 2, size, size);
         });
         const pulse = 0.5 + 0.5 * Math.sin(t * 0.9);
         ctx.globalAlpha = 0.6 + 0.25 * pulse;
         const sg = 30 + pulse * 8;
-        ctx.drawImage(starGlow, -sg / 2, STAR_Y - BASE_Y - sg / 2, sg, sg);
+        ctx.drawImage(sprites[STAR_GLOW], -sg / 2, STAR_Y - BASE_Y - sg / 2, sg, sg);
         ctx.globalCompositeOperation = "source-over";
         ctx.globalAlpha = 1;
       });

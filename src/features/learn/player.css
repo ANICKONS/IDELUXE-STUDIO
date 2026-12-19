@@ -1,0 +1,37 @@
+/* ───────────────────────── Lesson player (player.tsx) ─────────────────────────
+   Imported by the player itself: it plays on the lesson page and in the landing's editor window. */
+/* Big feedback in the middle on play / pause / a jump, fading out */
+.player-flash {
+  animation: player-flash 0.6s ease-out forwards;
+}
+@keyframes player-flash {
+  from {
+    opacity: 1;
+    transform: scale(0.8);
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.25);
+  }
+}
+/* The timeline's hover tip follows the pointer (left set by script) */
+.player-tip {
+  opacity: 0;
+  transform: translate3d(-50%, 4px, 0);
+  transition:
+    opacity 0.15s ease,
+    transform 0.2s ease;
+}
+.player-timeline:hover .player-tip,
+.player-timeline[data-scrub] .player-tip {
+  opacity: 1;
+  transform: translate3d(-50%, 0, 0);
+}
+/* The bar thickens under the pointer */
+.player-track {
+  transition: height 0.2s ease;
+}
+.player-timeline:hover .player-track,
+.player-timeline[data-scrub] .player-track {
+  height: 0.5rem;
+}

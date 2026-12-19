@@ -1,0 +1,11 @@
+[Unit]
+Description=IDELUXE STUDIO: database backup every night
+
+[Timer]
+OnCalendar=*-*-* 04:00
+RandomizedDelaySec=10min
+# A night the server was off is made up for at the next start
+Persistent=true
+
+[Install]
+WantedBy=timers.target

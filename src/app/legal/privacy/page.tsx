@@ -1,13 +1,11 @@
-import type { Metadata } from "next";
-import { ComingSoon } from "@/components/ui/coming-soon";
+import { routes } from "@/config/routes";
+import { privacyDoc } from "@/content/legal/privacy";
+import { LegalDocument, legalMetadata } from "@/features/legal/legal-document";
 
-export const metadata: Metadata = { title: "Политика конфиденциальности" };
+const doc = privacyDoc();
+
+export const metadata = legalMetadata(doc);
 
 export default function PrivacyPage() {
-  return (
-    <ComingSoon
-      title="Политика конфиденциальности"
-      description="Документ будет опубликован вместе с личным кабинетом и оплатой на сайте."
-    />
-  );
+  return <LegalDocument doc={doc} path={routes.legal.privacy} />;
 }

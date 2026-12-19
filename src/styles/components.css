@@ -1,24 +1,42 @@
 /* ───────────────────────── Components ─────────────────────────
    Design-system classes: layout blocks, liquid glass, buttons, inputs, text helpers. */
 @layer components {
-  /* Landing block. The gap above it is its own padding-top, and anchor jumps skip it, so «Обо мне»,
-     «Платформа», «FAQ» land right under the floating header (at --nav-space). */
+  /* Landing block. Phones and tablets: the gap above it is its own padding-top (--section-gap),
+     anchor jumps skip it, so a block lands right under the floating header (at --nav-space). */
   .section {
     padding-top: var(--section-gap);
     scroll-margin-top: calc(var(--nav-space) - var(--section-gap));
   }
-  /* Menu categories on desktop: the block takes the whole screen under the header, so after a
-     jump only this category is visible and the next one starts below the screen's edge (plus
-     the usual gap). Taller content simply scrolls. The inner wrapper may use flex-1 / mt-auto
-     to spread over the screen («Обо мне»). */
+  /* Desktop: each block takes the screen under the header, its content in the middle — after a
+     menu jump only that block is visible, and as you scroll each one has its own screen. The
+     content is scaled up on big screens as a whole (--landing-zoom, base.css; zoom keeps text
+     sharp and scales px values too). Taller content simply grows the block. */
   @media (min-width: 64rem) {
-    .section-screen {
+    .section {
       display: flex;
       flex-direction: column;
-      min-height: calc(100svh + var(--section-gap) - var(--nav-space));
+      justify-content: center;
+      min-height: calc(100svh - var(--nav-space));
+      padding-block: var(--section-pad);
+      scroll-margin-top: var(--nav-space);
     }
-    .section-screen > :not([data-decor]) {
+    .section > * {
       width: 100%;
+      zoom: var(--landing-zoom);
+    }
+    /* The same scale for the content of other pages built like the landing (/pricing) */
+    .page-zoom {
+      zoom: var(--landing-zoom);
+    }
+    /* A block whose height changes as you use it (the FAQ's answers open and close) stays put at
+       the top instead: the gap above is what it would have in the middle, --section-content
+       being its usual height at 1440×900 */
+    .section-top {
+      justify-content: flex-start;
+      padding-top: max(
+        var(--section-pad),
+        calc((100svh - var(--nav-space) - var(--section-content, 34rem) * var(--landing-zoom)) / 2)
+      );
     }
   }
 
@@ -65,17 +83,30 @@
     pointer-events: none;
   }
 
-  /* Pointer-following light (see components/ui/spotlight-tracker.tsx) */
-  .glass::after {
-    content: "";
+  /* Pointer-following light (components/ui/spotlight-tracker.tsx moves this one element into the
+     card under the cursor): clipped to the card, under its content; the glow inside follows the
+     cursor by transform, so moving it repaints nothing */
+  .glass-spot {
     position: absolute;
     inset: 0;
     z-index: -1;
+    overflow: hidden;
     border-radius: inherit;
-    background: radial-gradient(420px circle at var(--mx, 50%) var(--my, -30%), rgb(var(--rgb-fg) / 0.07), transparent 55%);
-    opacity: var(--spot, 0);
+    opacity: 0;
     transition: opacity 0.35s ease;
     pointer-events: none;
+  }
+  .glass-spot[data-on] {
+    opacity: 1;
+  }
+  .glass-spot > span {
+    position: absolute;
+    top: -420px;
+    left: -420px;
+    width: 840px;
+    height: 840px;
+    background: radial-gradient(closest-side, rgb(var(--rgb-fg) / 0.07), transparent 55%);
+    will-change: transform;
   }
 
   /* Panels that float over the page's text (the assistant): denser, so the text behind never shows */
@@ -188,6 +219,25 @@
       0 24px 60px -24px rgb(0 0 0 / 0.75);
   }
 
+  /* The coupon for past buyers (/pricing, features/pricing/offers.tsx). Desktop: two parts torn
+     along a dashed line (the stub's left border), a round notch cut out of the top and the bottom
+     edge where the line meets them. --coupon-stub: the stub's width, its grid column */
+  .coupon {
+    --coupon-stub: 28rem;
+  }
+  @media (min-width: 64rem) {
+    .coupon {
+      /* The tear line: the stub's column plus the coupon's right padding (sm:px-7) from the right */
+      --coupon-cut: calc(100% - var(--coupon-stub) - 1.75rem);
+      -webkit-mask:
+        radial-gradient(circle 11px at var(--coupon-cut) 0, #0000 10px, #000 11px) top / 100% 51% no-repeat,
+        radial-gradient(circle 11px at var(--coupon-cut) 100%, #0000 10px, #000 11px) bottom / 100% 51% no-repeat;
+      mask:
+        radial-gradient(circle 11px at var(--coupon-cut) 0, #0000 10px, #000 11px) top / 100% 51% no-repeat,
+        radial-gradient(circle 11px at var(--coupon-cut) 100%, #0000 10px, #000 11px) bottom / 100% 51% no-repeat;
+    }
+  }
+
   /* ── Buttons ── */
   .btn {
     @apply inline-flex items-center justify-center gap-2 rounded-full font-semibold whitespace-nowrap transition duration-200 select-none;
@@ -232,16 +282,91 @@
       0 2px 6px -3px rgb(0 0 0 / 0.5);
   }
 
+  /* Second action: a dark graphite key, the pair of the ivory one, frosted like the header. Its fill
+     is dense on its own: inside a scroll-revealed block (.reveal animates opacity, which makes the
+     block a "backdrop root") the blur sees nothing behind it, and a see-through button let the page
+     show through. A lit top edge, a soft shadow; on hover a warm light rises from its top edge
+     (::after, so it fades in) and the rim turns champagne, on press it sinks like the ivory key. */
   .btn-glass {
+    position: relative;
+    isolation: isolate;
     color: var(--color-fg);
-    background: linear-gradient(180deg, rgb(255 255 255 / 0.1), rgb(255 255 255 / 0.03));
-    border: 1px solid rgb(255 255 255 / 0.12);
-    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.18);
-    backdrop-filter: blur(14px);
+    background-color: rgb(17 18 22 / 0.86);
+    background-image: linear-gradient(180deg, rgb(255 255 255 / 0.075) 0%, rgb(255 255 255 / 0.02) 55%, rgb(255 255 255 / 0) 100%);
+    border: 1px solid rgb(255 255 255 / 0.11);
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.1),
+      0 1px 2px rgb(0 0 0 / 0.45),
+      0 10px 26px -14px rgb(0 0 0 / 0.9);
+    backdrop-filter: blur(20px) saturate(130%);
+  }
+  .btn-glass::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+    background: radial-gradient(90% 120% at 50% 0%, rgb(var(--rgb-accent) / 0.26), rgb(var(--rgb-accent) / 0.07) 55%, transparent 85%);
+    opacity: 0;
+    transition: opacity 0.3s ease;
+    pointer-events: none;
   }
   .btn-glass:hover {
-    background: linear-gradient(180deg, rgb(255 255 255 / 0.16), rgb(255 255 255 / 0.05));
-    border-color: rgb(255 255 255 / 0.2);
+    border-color: rgb(var(--rgb-accent-soft) / 0.36);
+    box-shadow:
+      inset 0 1px 0 rgb(var(--rgb-accent-soft) / 0.24),
+      0 1px 2px rgb(0 0 0 / 0.45),
+      0 12px 28px -14px rgb(var(--rgb-accent) / 0.4);
+  }
+  .btn-glass:hover::after {
+    opacity: 1;
+  }
+  .btn-glass:active {
+    transform: translateY(1px) scale(0.98);
+    box-shadow:
+      inset 0 1px 3px rgb(0 0 0 / 0.5),
+      0 1px 2px rgb(0 0 0 / 0.45);
+  }
+
+  /* ── Quality (lib/quality.ts → html[data-quality]) ──
+     Glass re-blurs the moving backdrop on every frame, the film grain blends over the whole of it:
+     the GPU's heaviest work. Integrated graphics (medium) get a lighter blur and no grain; weak or
+     software rendering (low) no backdrop blur at all — the glass gets the denser fill of the
+     floating header instead, so text stays as readable — and sharp, still decor. */
+  html[data-quality="medium"] [data-grain],
+  html[data-quality="low"] [data-grain] {
+    display: none;
+  }
+  html[data-quality="medium"] .glass {
+    backdrop-filter: blur(14px);
+  }
+  html[data-quality="medium"] .glass-strong {
+    backdrop-filter: blur(18px);
+  }
+  html[data-quality="medium"] .btn-glass {
+    backdrop-filter: blur(10px);
+  }
+  html[data-quality="low"] *,
+  html[data-quality="low"] *::before,
+  html[data-quality="low"] *::after {
+    backdrop-filter: none !important;
+  }
+  html[data-quality="low"] .glass {
+    background:
+      linear-gradient(165deg, rgb(255 255 255 / 0.05) 0%, rgb(255 255 255 / 0) 45%, rgb(var(--rgb-frost) / 0.03) 100%),
+      rgb(13 14 17 / 0.9);
+  }
+  html[data-quality="low"] .plan-featured {
+    background:
+      linear-gradient(172deg, rgb(var(--rgb-accent) / 0.14) 0%, rgb(var(--rgb-accent) / 0.03) 42%, rgb(255 255 255 / 0) 70%),
+      rgb(13 14 17 / 0.9);
+  }
+  /* The header bar (header.tsx): its blur goes too, so it's always as dense as when it floats */
+  html[data-quality="low"] .header-bar {
+    background-color: rgb(var(--rgb-ink) / 0.9) !important;
+  }
+  html[data-quality="low"] [data-decor] img {
+    filter: none !important;
   }
 
   /* ── Inputs ── */
@@ -290,14 +415,8 @@
      Small text that names something is set in the text font, at a readable size and in a colour
      that can be read. Tiny spaced-out mono capitals stay only with the editor's own marks: the
      COMP labels and timecodes of section headings, the preloader's render meter, the editor window.
-     .eyebrow — a pill above a page's title («Моя студия», «Тарифы IDELUXE»);
      .kicker  — the warm line above a card's big title, led by the keyframe diamond of the menu;
      .label   — what a tile, a list or a group of links is, above its value or its items. */
-  .eyebrow {
-    @apply inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 text-[13px] leading-none font-semibold text-accent-soft;
-    background: rgb(var(--rgb-accent) / 0.08);
-    border: 1px solid rgb(var(--rgb-accent) / 0.24);
-  }
   .kicker {
     @apply inline-flex items-center gap-2 text-[13px] leading-tight font-semibold text-accent-soft;
   }
@@ -319,12 +438,6 @@
     @apply rounded-md px-1.5 py-0.5 font-mono text-[11px] text-muted;
     background: rgb(255 255 255 / 0.06);
     border: 1px solid rgb(255 255 255 / 0.08);
-  }
-
-  .skeleton {
-    background: linear-gradient(90deg, rgb(255 255 255 / 0.04) 0%, rgb(255 255 255 / 0.1) 50%, rgb(255 255 255 / 0.04) 100%);
-    background-size: 200% 100%;
-    @apply animate-shimmer rounded-xl;
   }
 
   /* Huge outlined word behind section titles */
@@ -435,8 +548,8 @@
     animation: preloader-breathe 2.6s ease-in-out infinite;
   }
 
-  /* The IDX mark: the outlines draw themselves (pathLength = 1), the gold and the black fill in
-     under them, then the outlines melt into the fill; the X is a line itself and stays */
+  /* The IDX mark: the outlines draw themselves (pathLength = 1), the «I» and the «D» first, the
+     counter and the «X» a beat later; the gold fills in under them and the outlines melt into it */
   .preloader-plate {
     animation: fade-in calc(0.9s * var(--pl-pace)) ease-out calc(0.5s * var(--pl-pace)) both;
   }
@@ -449,9 +562,6 @@
   }
   .preloader-stroke-late {
     animation-delay: calc(0.4s * var(--pl-pace)), calc(1.4s * var(--pl-pace));
-  }
-  .preloader-stroke-keep {
-    animation-name: preloader-draw, none;
   }
 
   .preloader-word {

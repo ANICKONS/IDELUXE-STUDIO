@@ -1,8 +1,11 @@
-import type { Metadata } from "next";
-import { ComingSoon } from "@/components/ui/coming-soon";
+import { routes } from "@/config/routes";
+import { offerDoc } from "@/content/legal/offer";
+import { LegalDocument, legalMetadata } from "@/features/legal/legal-document";
 
-export const metadata: Metadata = { title: "Публичная оферта" };
+const doc = offerDoc();
+
+export const metadata = legalMetadata(doc);
 
 export default function OfferPage() {
-  return <ComingSoon title="Публичная оферта" description="Текст оферты будет опубликован до запуска оплаты на сайте." />;
+  return <LegalDocument doc={doc} path={routes.legal.offer} />;
 }

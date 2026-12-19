@@ -1,7 +1,7 @@
 import { Apple, AppWindow, Blocks, Layers, LayoutGrid, Package, Puzzle, type LucideIcon } from "lucide-react";
 import { AppTile } from "@/components/ui/app-tile";
-import { categories, programName, programTint, type AddonForm, type OS, type ResourceKind } from "@/content/resource-taxonomy";
-import type { CatalogItem, Compat } from "@/features/resources/types";
+import { categories, programTint, type AddonForm, type OS, type ResourceKind } from "@/content/resource-taxonomy";
+import type { CatalogItem } from "@/features/resources/types";
 import { pluralRu } from "@/lib/format";
 
 export const sectionIcon: Record<ResourceKind, LucideIcon> = { program: AppWindow, plugin: Puzzle, extension: Blocks };
@@ -15,7 +15,7 @@ export function FormGlyph({ kind, form, size = 14, className }: { kind: Resource
 }
 
 /** A section's icon. */
-export function SectionGlyph({ kind, size = 14, className }: { kind: ResourceKind; size?: number; className?: string }) {
+function SectionGlyph({ kind, size = 14, className }: { kind: ResourceKind; size?: number; className?: string }) {
   if (kind === "plugin") return <Puzzle size={size} aria-hidden className={className} />;
   if (kind === "extension") return <Blocks size={size} aria-hidden className={className} />;
   return <AppWindow size={size} aria-hidden className={className} />;
@@ -47,11 +47,6 @@ export function subtitle(item: CatalogItem): string {
   if (item.form === "collection") return countOf(item.children.length, item.kind);
   if (item.form === "module") return countOf(item.contents?.length ?? 0, "plugin");
   return categories[item.category].label;
-}
-
-/** «After Effects 2026», several joined. */
-export function compatText(compat: Compat[]): string {
-  return compat.map((c) => `${programName[c.program]} ${c.year}`).join(", ");
 }
 
 /** The Windows logo: four tiles. */

@@ -6,10 +6,6 @@
    Colour comes mostly from the "photographic" backdrop (blue atmosphere, golden sunrise behind the
    planet), the interface itself stays nearly monochrome. Primary buttons are ivory, not coloured. */
 
-/* `short:` — desktop screens up to 1200 px tall (laptops, 1080p / 1200p monitors): the hero squeezes the
-   editor window to fit the first screen (hero-section.tsx, hero/editor/vfx-view.tsx) */
-@custom-variant short (@media (min-width: 64rem) and (max-height: 75rem));
-
 /* The same colours as space-separated RGB channels, for translucent shades in hand-written CSS and
    arbitrary Tailwind values: rgb(var(--rgb-accent) / 0.3). Keep them in sync with @theme below. */
 :root {
@@ -59,14 +55,9 @@
 
   /* Keyframes live in animations.css */
   --animate-float: float 7s ease-in-out infinite;
-  --animate-marquee: marquee 40s linear infinite;
-  /* The reviews' strip under the clients' one: slower, the other way */
-  --animate-marquee-back: marquee 90s linear infinite reverse;
   --animate-ping-soft: ping-soft 2.4s cubic-bezier(0, 0, 0.2, 1) infinite;
-  --animate-shimmer: shimmer 2.2s linear infinite;
   --animate-fade-up: fade-up 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) both;
   --animate-reel-float: reel-float 9s ease-in-out infinite;
-  --animate-window-float: window-float 7s ease-in-out infinite;
   --animate-fade-in: fade-in 0.45s ease-out both;
   --animate-levitate: levitate 8s ease-in-out infinite;
   --animate-sway: sway 13s ease-in-out infinite;

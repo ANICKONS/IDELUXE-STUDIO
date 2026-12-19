@@ -3,18 +3,26 @@
 import "@/features/learn/learn.css";
 import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowDownUp, CircleDashed, CircleCheck, LayoutGrid, ListChecks, Play, RotateCcw, Search, SearchX, X } from "lucide-react";
+import { ArrowDownUp, Clapperboard, SearchX } from "lucide-react";
 import { AppTile } from "@/components/ui/app-tile";
+import { CatalogEmpty, CatalogSearch, FilterSwitch, ResetFilters } from "@/components/ui/catalog-controls";
 import { Dropdown } from "@/components/ui/dropdown";
+import { Segmented } from "@/components/ui/segmented";
 import { programCode, programName, type ProgramId } from "@/content/resource-taxonomy";
-import { tutorialCategories, tutorialSections, type TutorialSection } from "@/content/tutorial-categories";
+import type { TutorialCategory } from "@/features/learn/categories";
 import { lessonsCount } from "@/features/learn/glyphs";
 import { ContinueCard, LessonCard } from "@/features/learn/lesson-card";
 import { inProgress } from "@/features/learn/progress";
 import { useProgress } from "@/features/learn/progress-store";
-import { AccessNote, SectionIconTile, sectionHint, sectionTitle, Sidebar, type SectionCounts, type SectionPick } from "@/features/learn/sidebar";
+import { AccessNote, sectionHint, sectionTitle, Sidebar, type SectionCounts, type SectionPick } from "@/features/learn/sidebar";
 import type { Audience, LessonCard as Lesson, ProgressMap } from "@/features/learn/types";
-import { cn } from "@/lib/utils";
+import { useAfterArrival } from "@/features/transitions/use-after-arrival";
+
+/**
+ * Cards built with the page on a page switch (the first rows); the rest once it has come in:
+ * 48 cards were ~2000 elements to style and lay out at once, a stall in the middle of the flight.
+ */
+const FIRST_CARDS = 12;
 
 const SECTION_PARAM = "s";
 
@@ -24,7 +32,6 @@ type Filters = { q: string; program: ProgramId | "all"; status: Status; onlyOpen
 
 const defaults: Filters = { q: "", program: "all", status: "all", onlyOpen: false, sort: "order" };
 
-const isSection = (v: string | null): v is TutorialSection => tutorialSections.includes(v as TutorialSection);
 
 /** Lowercase, «ё» as «е»: «Ёлка» finds «елка». */
 const fold = (s: string) => s.toLowerCase().replace(/ё/g, "е");
@@ -38,17 +45,22 @@ function syncUrl(section: SectionPick) {
 }
 
 /**
- * The tutorials hub: the sections on the left (on phones — a row of chips above), the open
- * section's title, a slim row of filters, «Продолжить просмотр» while something is half-watched,
- * and the lessons' cards. A card opens the lesson's page. `?s=vfx` opens a section (the landing's
- * links lead there).
+ * The tutorials hub. On the left the sections (sidebar.tsx: how many lessons each holds, how many
+ * are watched, what this account can watch); on phones they're tabs over the grid. On the right
+ * the open section's title and the search, a quiet line of the other filters as text buttons
+ * (program, watched or not, only the open ones) and the order, «Продолжить» while something is
+ * half-watched, and the lessons' cards (a card opens its page). `?s=vfx` opens a section (the
+ * landing's links lead there).
  */
 export function LearnCatalog({
+  categories,
   lessons,
   progress: serverProgress,
   audience,
   admin,
 }: {
+  /** The sections in their order (features/learn/categories.ts). */
+  categories: TutorialCategory[];
   lessons: Lesson[];
   progress: ProgressMap;
   audience: Audience;
@@ -57,12 +69,19 @@ export function LearnCatalog({
   const params = useSearchParams();
   const progress = useProgress(serverProgress);
   const signedIn = audience !== "guest";
+  const slugs = useMemo(() => categories.map((c) => c.slug), [categories]);
   const [section, setSection] = useState<SectionPick>(() => {
     const s = params.get(SECTION_PARAM);
-    return isSection(s) ? s : "all";
+    return s && slugs.includes(s) ? s : "all";
   });
+  const title = (s: SectionPick) => sectionTitle(s, categories);
+  const hint = (s: SectionPick) => sectionHint(s, categories);
+  /** The phones' tabs: short names. */
+  const tabTitle = (s: SectionPick) => (s === "all" ? "Все" : title(s));
   const [filters, setFilters] = useState<Filters>(defaults);
   const [touched, setTouched] = useState(false);
+  // On a page switch the cards past the first rows are built once the camera has landed
+  const arrived = useAfterArrival();
   const searchRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => syncUrl(section), [section]);
@@ -89,7 +108,7 @@ export function LearnCatalog({
     setSection(s);
   }, []);
 
-  /** Everything but the section: the counts beside the sections follow the other filters. */
+  /** Everything but the section: the tabs' counts follow the other filters. */
   const passes = useCallback(
     (l: Lesson, f: Filters) => {
       if (f.program !== "all" && !l.programs.includes(f.program)) return false;
@@ -100,7 +119,7 @@ export function LearnCatalog({
       if (f.status === "todo" && (p?.watched || inProgress(p))) return false;
       const words = fold(f.q).split(/\s+/).filter(Boolean);
       if (words.length) {
-        const c = tutorialCategories.find((x) => x.slug === l.section)!;
+        const c = l.category;
         const hay = fold(`${l.title} ${l.summary} ${l.keywords} ${c.title} ${c.hint}`);
         if (!words.every((w) => hay.includes(w))) return false;
       }
@@ -112,17 +131,21 @@ export function LearnCatalog({
   const matching = useMemo(() => lessons.filter((l) => passes(l, filters)), [lessons, filters, passes]);
 
   const counts = useMemo(() => {
-    const out = { all: { total: 0, watched: 0 } } as SectionCounts;
-    for (const s of tutorialSections) out[s] = { total: 0, watched: 0 };
+    const out: SectionCounts = { all: { total: 0, watched: 0 } };
+    for (const s of slugs) out[s] = { total: 0, watched: 0 };
     for (const l of matching) {
       const w = progress[l.slug]?.watched ? 1 : 0;
       out.all.total += 1;
       out.all.watched += w;
-      out[l.section].total += 1;
-      out[l.section].watched += w;
+      // A lesson whose section is gone counts in «Все» only
+      const own = out[l.section];
+      if (own) {
+        own.total += 1;
+        own.watched += w;
+      }
     }
     return out;
-  }, [matching, progress]);
+  }, [matching, progress, slugs]);
 
   const list = useMemo(() => {
     const inSection = section === "all" ? matching : matching.filter((l) => l.section === section);
@@ -168,148 +191,111 @@ export function LearnCatalog({
   const gridKey = [section, filters.program, filters.status, filters.onlyOpen, filters.sort].join("|");
 
   return (
-    <div className="mt-10 grid items-start gap-6 lg:grid-cols-[15.5rem_minmax(0,1fr)] lg:gap-8">
+    <div className="mt-9 grid items-start gap-6 lg:grid-cols-[15.5rem_minmax(0,1fr)] lg:gap-8">
       <div className="hidden lg:block">
-        <Sidebar section={section} counts={counts} audience={audience} admin={admin} introCount={introCount} signedIn={signedIn} onSection={pickSection} />
+        <Sidebar
+          categories={categories}
+          section={section}
+          counts={counts}
+          audience={audience}
+          admin={admin}
+          introCount={introCount}
+          signedIn={signedIn}
+          onSection={pickSection}
+        />
       </div>
 
       <div className="min-w-0">
-        {/* Phones and tablets: the sections as a row of chips, the access line under them */}
-        <div className="arrive mb-6 space-y-4 lg:hidden [--i:3]">
-          <div className="chip-scroller -mx-4 flex snap-x gap-2 overflow-x-auto px-4 pb-1" role="tablist" aria-label="Разделы туториалов">
-            {(["all", ...tutorialSections] as SectionPick[]).map((s) => {
-              const active = s === section;
-              return (
-                <button
-                  key={s}
-                  type="button"
-                  role="tab"
-                  aria-selected={active}
-                  onClick={() => pickSection(s)}
-                  className={cn(
-                    "inline-flex h-11 shrink-0 snap-start items-center gap-2 rounded-full border pr-3.5 pl-1.5 text-[13.5px] font-semibold transition-colors",
-                    active ? "border-white/14 bg-white/[0.08] text-fg" : "border-white/8 bg-ink-950/40 text-fg/65",
-                  )}
-                >
-                  <SectionIconTile section={s} active={active} size="sm" />
-                  {s === "all" ? "Все" : sectionTitle(s)}
-                  <span className="font-mono text-[10.5px] text-dim tabular-nums">{counts[s].total}</span>
-                </button>
-              );
-            })}
+        {/* Phones and tablets: the sections as tabs, the access line under them */}
+        <div className="arrive mb-6 space-y-3 lg:hidden [--i:3]">
+          <div className="chip-scroller -mx-4 overflow-x-auto px-4">
+            <Segmented
+              label="Разделы туториалов"
+              options={["all", ...slugs].map((s) => ({ value: s, label: tabTitle(s), count: counts[s]?.total ?? 0 }))}
+              value={section}
+              onChange={pickSection}
+            />
           </div>
           <AccessNote audience={audience} admin={admin} introCount={introCount} className="px-1" />
         </div>
 
-        {/* The section's title, its line and the order */}
-        <div className="arrive flex flex-wrap items-end justify-between gap-3 [--i:4]">
+        {/* The section's title and the search */}
+        <div className="arrive flex flex-wrap items-end justify-between gap-x-6 gap-y-4 [--i:4]">
           <div className="min-w-0">
             <h2 className="font-display text-[1.75rem] leading-none font-semibold tracking-tight sm:text-[2rem]">
-              {sectionTitle(section)}
+              {title(section)}
               <span className="ml-3 font-mono text-[15px] font-normal tracking-normal text-dim tabular-nums" aria-label={lessonsCount(list.length)}>
                 {list.length}
               </span>
             </h2>
-            <p className="mt-2 text-[13.5px] text-muted">{sectionHint(section)}</p>
+            <p className="mt-2 text-[13.5px] text-muted">{hint(section)}</p>
           </div>
-          <div className="flex items-center gap-3">
-            {audience !== "full" && <OnlyFreeSwitch on={filters.onlyOpen} audience={audience} onChange={(onlyOpen) => update({ onlyOpen })} />}
-            <Dropdown
-              label="Порядок"
-              align="right"
-              icon={<ArrowDownUp size={14} aria-hidden />}
-              value={filters.sort}
-              onChange={(sort) => update({ sort })}
-              options={[
-                { value: "order", label: "По порядку" },
-                { value: "new", label: "Сначала новые" },
-                { value: "short", label: "Сначала короткие" },
-              ]}
-            />
-          </div>
+          <CatalogSearch
+            inputRef={searchRef}
+            value={filters.q}
+            onChange={(q) => update({ q })}
+            label="Поиск по туториалам"
+            placeholder="Свечение, переход, экспорт…"
+          />
         </div>
 
-        {/* Filters: search, program, what's watched */}
-        <div className="arrive relative z-30 mt-5 flex flex-wrap items-center gap-2.5 [--i:5]">
-          <label className="relative min-w-0 flex-1 basis-full sm:basis-60">
-            <span className="sr-only">Поиск по туториалам</span>
-            <Search size={16} aria-hidden className="pointer-events-none absolute top-1/2 left-4 -translate-y-1/2 text-dim" />
-            <input
-              ref={searchRef}
-              type="search"
-              value={filters.q}
-              onChange={(e) => update({ q: e.target.value })}
-              onKeyDown={(e) => {
-                if (e.key === "Escape" && filters.q) {
-                  e.stopPropagation();
-                  update({ q: "" });
-                }
-              }}
-              placeholder="Свечение, переход, экспорт…"
-              autoComplete="off"
-              spellCheck={false}
-              className="learn-search field h-10 rounded-full pr-11 pl-10 text-[14px] [&::-webkit-search-cancel-button]:appearance-none"
-            />
-            {filters.q ? (
-              <button
-                type="button"
-                onClick={() => {
-                  update({ q: "" });
-                  searchRef.current?.focus();
-                }}
-                aria-label="Очистить поиск"
-                className="absolute top-1/2 right-1.5 inline-flex size-7 -translate-y-1/2 items-center justify-center rounded-full text-fg/60 transition hover:bg-white/8 hover:text-fg"
-              >
-                <X size={14} />
-              </button>
-            ) : (
-              <span aria-hidden className="kbd pointer-events-none absolute top-1/2 right-3 hidden -translate-y-1/2 sm:block">
-                /
-              </span>
-            )}
-          </label>
-
+        {/* The other filters as quiet text buttons, the order on the right */}
+        <div className="arrive relative z-20 mt-5 flex flex-wrap items-center gap-x-1 gap-y-2 border-b border-white/[0.07] pb-3 [--i:5]">
           {programs.length > 1 && (
             <Dropdown
+              variant="quiet"
               label="Программа"
               highlight={filters.program !== "all"}
               value={filters.program}
               onChange={(program) => update({ program })}
               options={[
-                { value: "all" as const, label: "Все программы", icon: <LayoutGrid size={15} aria-hidden />, count: byProgram.all ?? 0 },
+                { value: "all" as const, label: "Все программы", count: byProgram.all ?? 0 },
                 ...programs.map((p) => ({ value: p, label: programName[p], icon: <AppTile code={programCode[p]} size={20} />, count: byProgram[p] ?? 0 })),
               ]}
             />
           )}
           {signedIn && (
             <Dropdown
+              variant="quiet"
               label="Просмотр"
               highlight={filters.status !== "all"}
               value={filters.status}
               onChange={(status) => update({ status })}
               options={[
-                { value: "all", label: "Все разборы", icon: <ListChecks size={15} aria-hidden />, count: byStatus.all },
-                { value: "todo", label: "Не начатые", icon: <CircleDashed size={15} aria-hidden />, count: byStatus.todo },
-                { value: "started", label: "Начатые", icon: <Play size={15} aria-hidden />, count: byStatus.started },
-                { value: "watched", label: "Просмотренные", icon: <CircleCheck size={15} aria-hidden />, count: byStatus.watched },
+                { value: "all", label: "Любой просмотр", count: byStatus.all },
+                { value: "todo", label: "Не начатые", count: byStatus.todo },
+                { value: "started", label: "Начатые", count: byStatus.started },
+                { value: "watched", label: "Просмотренные", count: byStatus.watched },
               ]}
             />
           )}
+          {/* Free mode and guests: only the lessons a free account opens */}
+          {audience !== "full" && (
+            <FilterSwitch on={filters.onlyOpen} onChange={(onlyOpen) => update({ onlyOpen })}>
+              {audience === "free" ? "Только открытые" : "Только бесплатные"}
+            </FilterSwitch>
+          )}
+          {filtered && <ResetFilters onClick={reset} />}
+          <Dropdown
+            variant="quiet"
+            label="Порядок"
+            align="right"
+            className="ml-auto"
+            icon={<ArrowDownUp size={14} aria-hidden />}
+            value={filters.sort}
+            onChange={(sort) => update({ sort })}
+            options={[
+              { value: "order", label: "По порядку" },
+              { value: "new", label: "Сначала новые" },
+              { value: "short", label: "Сначала короткие" },
+            ]}
+          />
         </div>
 
-        {filtered && (
-          <div className="mt-3.5 flex flex-wrap items-center gap-1.5">
-            <ActiveFilters filters={filters} audience={audience} onChange={update} />
-            <button type="button" onClick={reset} className="ml-1 inline-flex items-center gap-1.5 text-[12px] font-semibold text-dim transition hover:text-fg">
-              <RotateCcw size={12} aria-hidden /> Сбросить
-            </button>
-          </div>
-        )}
-
         {showResume && (
-          <section aria-labelledby="learn-resume" className="mt-7">
-            <h3 id="learn-resume" className="arrive font-display text-[15px] font-semibold text-fg [--i:5]">
-              Продолжить просмотр
+          <section aria-labelledby="learn-resume" className="mt-6">
+            <h3 id="learn-resume" className="arrive label [--i:6]">
+              Продолжить
             </h3>
             <ul className="mt-3 grid gap-3 md:grid-cols-2">
               {resume.map((l, i) => (
@@ -321,18 +307,26 @@ export function LearnCatalog({
           </section>
         )}
 
-        <div key={gridKey} className={showResume ? "mt-8" : "mt-5"}>
-          {showResume && <h3 className="arrive mb-3 font-display text-[15px] font-semibold text-fg [--i:6]">Все разборы</h3>}
+        <div key={gridKey} className={showResume ? "mt-8" : "mt-6"}>
+          {showResume && <h3 className="arrive label mb-3 [--i:6]">Все разборы</h3>}
           {list.length ? (
             <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-              {list.map((l, i) => (
+              {(arrived ? list : list.slice(0, FIRST_CARDS)).map((l, i) => (
                 <li key={l.slug}>
-                  <LessonCard lesson={l} progress={progress[l.slug]} audience={audience} index={i} fresh={touched} />
+                  <LessonCard lesson={l} progress={progress[l.slug]} audience={audience} index={i} fresh={touched} showSection={section === "all"} />
                 </li>
               ))}
             </ul>
           ) : (
-            <Empty section={section} counts={counts} query={filters.q} onSection={pickSection} onReset={reset} />
+            <Empty
+              categories={categories}
+              section={section}
+              counts={counts}
+              query={filters.q}
+              none={lessons.length === 0}
+              onSection={pickSection}
+              onReset={reset}
+            />
           )}
         </div>
       </div>
@@ -340,96 +334,42 @@ export function LearnCatalog({
   );
 }
 
-/** Free mode and guests: only the lessons a free account opens. */
-function OnlyFreeSwitch({ on, audience, onChange }: { on: boolean; audience: Audience; onChange: (on: boolean) => void }) {
-  return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={on}
-      onClick={() => onChange(!on)}
-      className="inline-flex items-center gap-2.5 text-[12.5px] font-semibold text-fg/70 transition hover:text-fg"
-    >
-      <span
-        aria-hidden
-        className={cn("relative inline-flex h-5 w-9 shrink-0 rounded-full border transition-colors duration-300", on ? "border-accent/50 bg-accent/30" : "border-white/12 bg-white/[0.06]")}
-      >
-        <span
-          className={cn(
-            "absolute top-[2px] left-[2px] size-3.5 rounded-full bg-fg shadow transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]",
-            on && "translate-x-4",
-          )}
-        />
-      </span>
-      {audience === "free" ? "Только открытые" : "Только бесплатные"}
-    </button>
-  );
-}
-
-const statusLabel: Record<Exclude<Status, "all">, string> = { todo: "Не начатые", started: "Начатые", watched: "Просмотренные" };
-
-/** The filters in play as small chips (✕ drops one). */
-function ActiveFilters({ filters: f, audience, onChange }: { filters: Filters; audience: Audience; onChange: (patch: Partial<Filters>) => void }) {
-  const chips: { key: string; label: string; drop: Partial<Filters> }[] = [];
-  if (f.q.trim()) chips.push({ key: "q", label: `«${f.q.trim()}»`, drop: { q: "" } });
-  if (f.program !== "all") chips.push({ key: "program", label: programName[f.program], drop: { program: "all" } });
-  if (f.status !== "all") chips.push({ key: "status", label: statusLabel[f.status], drop: { status: "all" } });
-  if (f.onlyOpen) chips.push({ key: "open", label: audience === "free" ? "Только открытые" : "Только бесплатные", drop: { onlyOpen: false } });
-  return chips.map((c) => (
-    <button
-      key={c.key}
-      type="button"
-      onClick={() => onChange(c.drop)}
-      className="inline-flex animate-fade-in items-center gap-1.5 rounded-full border border-accent/25 bg-accent/8 py-1 pr-2 pl-3 text-[12px] text-accent-soft transition hover:border-accent/45 hover:text-fg"
-      aria-label={`Убрать фильтр: ${c.label}`}
-    >
-      {c.label} <X size={12} aria-hidden />
-    </button>
-  ));
-}
-
 /** Nothing here: where the search found something instead, or reset. */
 function Empty({
+  categories,
   section,
   counts,
   query,
+  none,
   onSection,
   onReset,
 }: {
+  categories: readonly TutorialCategory[];
   section: SectionPick;
   counts: SectionCounts;
   query: string;
+  /** No lesson is published yet at all: nothing to filter or reset. */
+  none: boolean;
   onSection: (s: SectionPick) => void;
   onReset: () => void;
 }) {
-  const elsewhere = section !== "all" && counts.all.total > 0 ? tutorialSections.filter((s) => s !== section && counts[s].total > 0) : [];
+  const elsewhere =
+    section !== "all" && counts.all.total > 0 ? categories.map((c) => c.slug).filter((s) => s !== section && (counts[s]?.total ?? 0) > 0) : [];
+  if (none) {
+    return <CatalogEmpty icon={<Clapperboard size={24} />} title="Разборы скоро появятся" enter="lesson-in" hint="Первые выпуски уже готовятся. О новых сообщим в Telegram-канале IDELUXE." />;
+  }
   return (
-    <div className="glass lesson-in flex flex-col items-center rounded-[1.75rem] px-6 py-14 text-center">
-      <span aria-hidden className="inline-flex size-14 items-center justify-center rounded-2xl border border-white/10 bg-white/[0.04] text-fg/60">
-        <SearchX size={24} />
-      </span>
-      <p className="mt-5 font-display text-xl font-semibold">{query.trim() ? "Ничего не нашлось" : "Здесь пока пусто"}</p>
-      {elsewhere.length > 0 ? (
-        <>
-          <p className="mt-2 max-w-sm text-sm leading-relaxed text-muted">Зато есть в других разделах:</p>
-          <div className="mt-5 flex flex-wrap justify-center gap-2">
-            {elsewhere.map((s) => (
-              <button key={s} type="button" onClick={() => onSection(s)} className="btn btn-glass btn-sm">
-                {sectionTitle(s)} <span className="font-mono text-[11px] text-accent-soft">{counts[s].total}</span>
-              </button>
-            ))}
-          </div>
-        </>
-      ) : (
-        <>
-          <p className="mt-2 max-w-sm text-sm leading-relaxed text-muted">
-            Попробуй другое слово или убери часть фильтров. Нужен разбор, которого нет, — напиши IDELUXE в Telegram.
-          </p>
-          <button type="button" onClick={onReset} className="btn btn-glass btn-md mt-6">
-            <RotateCcw size={15} /> Сбросить фильтры
-          </button>
-        </>
-      )}
-    </div>
+    <CatalogEmpty
+      icon={<SearchX size={24} />}
+      title={query.trim() ? "Ничего не нашлось" : "Здесь пока пусто"}
+      enter="lesson-in"
+      elsewhere={elsewhere.map((s) => (
+        <button key={s} type="button" onClick={() => onSection(s)} className="btn btn-glass btn-sm">
+          {sectionTitle(s, categories)} <span className="font-mono text-[11px] text-accent-soft">{counts[s]?.total ?? 0}</span>
+        </button>
+      ))}
+      hint="Попробуй другое слово или убери часть фильтров. Нужен разбор, которого нет, — напиши IDELUXE в Telegram."
+      onReset={onReset}
+    />
   );
 }

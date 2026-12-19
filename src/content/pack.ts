@@ -1,6 +1,6 @@
 /**
  * IDX PACK: what's inside. The pack is the materials only (footage, effects and presets, sounds,
- * textures, templates); the platform itself — tutorials, resources, AI — comes with a subscription
+ * textures, templates); the platform itself — tutorials, resources, AI — comes with IDX BASE
  * (content/plans.ts). Shared by the landing, /pricing and the AI assistant's prompt.
  */
 

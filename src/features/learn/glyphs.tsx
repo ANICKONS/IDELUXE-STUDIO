@@ -1,26 +1,67 @@
-import { AudioLines, Blend, LayoutGrid, MonitorUp, Palette, Spline, WandSparkles } from "lucide-react";
+import {
+  Aperture,
+  AudioLines,
+  Blend,
+  Box,
+  Camera,
+  Film,
+  Layers,
+  LayoutGrid,
+  MonitorUp,
+  Music,
+  Palette,
+  Scissors,
+  Sparkles,
+  Spline,
+  Type,
+  WandSparkles,
+  Zap,
+} from "lucide-react";
 import { AppTile } from "@/components/ui/app-tile";
 import { programCode, programName, type ProgramId } from "@/content/resource-taxonomy";
-import type { TutorialSection } from "@/content/tutorial-categories";
+import type { SectionIcon } from "@/features/learn/categories";
 import { formatClock, pluralRu } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
-/** A section's icon («all» — every lesson). A component, not a lookup: lint forbids creating components while rendering. */
-export function SectionGlyph({ section, size = 16, className }: { section: TutorialSection | "all"; size?: number; className?: string }) {
+/**
+ * A section's icon (features/learn/categories.ts → SECTION_ICONS; «all» — every lesson). A component,
+ * not a lookup: lint forbids creating components while rendering.
+ */
+export function SectionGlyph({ icon, size = 16, className }: { icon: SectionIcon | "all"; size?: number; className?: string }) {
   const props = { size, className, "aria-hidden": true } as const;
-  switch (section) {
-    case "vfx":
+  switch (icon) {
+    case "wand":
       return <WandSparkles {...props} />;
-    case "sfx":
+    case "sparkles":
+      return <Sparkles {...props} />;
+    case "audio":
       return <AudioLines {...props} />;
-    case "motion":
+    case "music":
+      return <Music {...props} />;
+    case "spline":
       return <Spline {...props} />;
-    case "transitions":
+    case "blend":
       return <Blend {...props} />;
-    case "color":
+    case "palette":
       return <Palette {...props} />;
-    case "export":
+    case "aperture":
+      return <Aperture {...props} />;
+    case "monitor":
       return <MonitorUp {...props} />;
+    case "film":
+      return <Film {...props} />;
+    case "camera":
+      return <Camera {...props} />;
+    case "type":
+      return <Type {...props} />;
+    case "layers":
+      return <Layers {...props} />;
+    case "box":
+      return <Box {...props} />;
+    case "scissors":
+      return <Scissors {...props} />;
+    case "zap":
+      return <Zap {...props} />;
     default:
       return <LayoutGrid {...props} />;
   }

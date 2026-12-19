@@ -3,13 +3,13 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { Menu, Star, X } from "lucide-react";
+import { Menu, ShieldCheck, Star, X } from "lucide-react";
 import { DiscordIcon, LogoMark } from "@/components/icons";
 import { Avatar } from "@/components/ui/avatar";
 import { HashLink } from "@/components/layout/hash-link";
 import { MobileNav } from "@/components/layout/header/mobile-nav";
 import { TelegramMenu } from "@/components/layout/header/telegram-menu";
-import { site } from "@/config/site";
+import { site, hasDiscord } from "@/config/site";
 import { appNav, mainNav, type NavItem } from "@/config/navigation";
 import { NewYearGarland } from "@/features/new-year";
 import { anchorHref, landingAnchors, routes } from "@/config/routes";
@@ -47,7 +47,10 @@ function currentSection(menu: ReadonlySet<string>) {
  */
 export function Header() {
   const pathname = usePathname();
-  const user = useViewer().viewer?.user ?? null;
+  const viewer = useViewer().viewer;
+  const user = viewer?.user ?? null;
+  // Only a shortcut: /admin checks on the server that it's an admin
+  const isAdmin = viewer?.access.admin === true;
   const nav = user ? appNav : mainNav;
   // The landing blocks the menu links to. Derived from the menu itself and a dependency of the
   // scroll listener below, so an edited menu (hot reload) never leaves it with a stale list
@@ -57,6 +60,9 @@ export function Header() {
   const [section, setSection] = useState<string>(landingAnchors.home);
 
   const headerRef = useRef<HTMLElement>(null);
+  /** The scroll progress line and its playhead: moved by transform straight from the scroll handler. */
+  const progressRef = useRef<HTMLDivElement>(null);
+  const progressHeadRef = useRef<HTMLDivElement>(null);
   const navRef = useRef<HTMLUListElement>(null);
   const pillRef = useRef<HTMLSpanElement>(null);
   /** After a menu click the target stays highlighted until the smooth scroll settles. */
@@ -73,7 +79,10 @@ export function Header() {
         if (!floating && y > FLOAT_ON) header.dataset.floating = "true";
         else if (floating && y < FLOAT_OFF) header.dataset.floating = "false";
         const max = document.documentElement.scrollHeight - window.innerHeight;
-        header.style.setProperty("--progress", String(max > 0 ? Math.min(1, Math.max(0, y / max)) : 0));
+        // Set on the two elements themselves: a custom property on the header restyled its whole subtree every scroll frame
+        const k = max > 0 ? Math.min(1, Math.max(0, y / max)) : 0;
+        if (progressRef.current) progressRef.current.style.transform = `scaleX(${k.toFixed(4)})`;
+        if (progressHeadRef.current) progressHeadRef.current.style.transform = `translateX(${(k * 100).toFixed(2)}%)`;
       }
       if (isLanding && performance.now() > lockUntilRef.current) setSection(currentSection(menuSections));
     };
@@ -115,9 +124,14 @@ export function Header() {
     };
   }, [open]);
 
+  // On the landing the tab of the block on screen; elsewhere a page's tab by the path («Тарифы»
+  // has both: its block on the landing, its page). Landing anchors are never active off the landing.
   const isActive = useCallback(
-    (item: NavItem) =>
-      item.section ? isLanding && section === item.section : item.href === routes.home ? pathname === routes.home : pathname.startsWith(item.href),
+    (item: NavItem) => {
+      if (isLanding && item.section) return section === item.section;
+      if (item.href.includes("#")) return false;
+      return item.href === routes.home ? pathname === routes.home : pathname.startsWith(item.href);
+    },
     [isLanding, section, pathname],
   );
   const activeHref = nav.find(isActive)?.href ?? null;
@@ -165,11 +179,10 @@ export function Header() {
       ref={headerRef}
       data-floating="false"
       className="group/header fixed inset-x-0 top-0 z-50 transition-[padding] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] data-[floating=true]:px-2 data-[floating=true]:pt-2 sm:data-[floating=true]:px-4 sm:data-[floating=true]:pt-3"
-      style={{ ["--progress" as string]: 0 }}
     >
       <div
         className={cn(
-          "relative mx-auto max-w-full border border-transparent border-b-white/[0.08] bg-ink-950/40 backdrop-blur-xl backdrop-saturate-150",
+          "header-bar relative mx-auto max-w-full border border-transparent border-b-white/[0.08] bg-ink-950/40 backdrop-blur-xl backdrop-saturate-150",
           "transition-[max-width,border-radius,background-color,border-color,box-shadow] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]",
           "group-data-[floating=true]/header:max-w-6xl group-data-[floating=true]/header:rounded-[1.75rem] group-data-[floating=true]/header:border-white/12",
           "group-data-[floating=true]/header:bg-ink-950/75 group-data-[floating=true]/header:shadow-[0_24px_60px_-20px_rgb(0_0_0/0.85),inset_0_1px_0_rgb(255_255_255/0.08)]",
@@ -185,7 +198,7 @@ export function Header() {
           {/* Brand */}
           {/* The logo goes to the very top of the landing (the «Главная» tab goes to the editor) */}
           <HashLink href={user ? routes.home : anchorHref(landingAnchors.top)} onClick={() => onNavClick(nav[0])} className="flex min-w-0 flex-1 shrink-0 items-center gap-2.5 rounded-lg lg:flex-none" aria-label="IDELUXE — на главную">
-            <LogoMark size={32} />
+            <LogoMark height={18} />
             <span className="font-display text-[15px] font-semibold tracking-[0.08em] text-fg">IDELUXE</span>
           </HashLink>
 
@@ -225,7 +238,8 @@ export function Header() {
           {/* Actions */}
           <div className="flex flex-1 items-center justify-end gap-2.5 lg:flex-none">
             <TelegramMenu className="hidden sm:block" />
-            {/* Discord, beside Telegram: straight to the server */}
+            {/* Discord, beside Telegram: straight to the server (once there's an invite, config/site.ts) */}
+            {hasDiscord && (
             <a
               href={site.discord.url}
               target="_blank"
@@ -236,6 +250,22 @@ export function Header() {
             >
               <DiscordIcon size={19} />
             </a>
+            )}
+            {isAdmin && (
+              <Link
+                href={routes.admin.overview}
+                aria-label="Админка"
+                title="Админка"
+                className={cn(
+                  "hidden size-10 items-center justify-center rounded-xl border transition sm:inline-flex",
+                  pathname.startsWith(routes.admin.overview)
+                    ? "border-accent/35 bg-accent/10 text-accent-soft"
+                    : "border-white/10 bg-white/[0.05] text-fg/75 hover:bg-white/10 hover:text-fg",
+                )}
+              >
+                <ShieldCheck size={18} />
+              </Link>
+            )}
             {user ? (
               <Link href={routes.profile} className="btn btn-glass h-10 gap-2 rounded-full pr-4 pl-1.5 text-sm" aria-label="Открыть профиль">
                 <Avatar name={user.name} src={user.avatarUrl} size={28} />
@@ -265,8 +295,8 @@ export function Header() {
           className="pointer-events-none absolute inset-x-0 -bottom-px h-px transition-[left,right] duration-500 group-data-[floating=true]/header:inset-x-7"
         >
           {/* transform, not width/left: no layout on every scroll frame */}
-          <div className="h-full origin-left bg-gradient-to-r from-accent-strong/0 via-accent/70 to-accent-soft" style={{ transform: "scaleX(var(--progress))" }} />
-          <div className="absolute inset-0" style={{ transform: "translateX(calc(var(--progress) * 100%))" }}>
+          <div ref={progressRef} className="h-full origin-left bg-gradient-to-r from-accent-strong/0 via-accent/70 to-accent-soft will-change-transform" style={{ transform: "scaleX(0)" }} />
+          <div ref={progressHeadRef} className="absolute inset-0 will-change-transform" style={{ transform: "translateX(0%)" }}>
             <div className="absolute -top-[4px] left-0 h-[9px] w-px bg-accent-soft shadow-[0_0_8px_1px_rgb(var(--rgb-accent)/0.7)]" />
           </div>
         </div>

@@ -1,15 +1,22 @@
 /* ───────────────────────── New Year garland (garland.tsx) ─────────────────────────
    A thin champagne wire in scallops under the header, three small bulbs on each. The bulbs
-   breathe out of step: only `opacity` animates, so it all runs on the compositor.
+   breathe out of step in three groups; each group's glows and glasses are one layer each that
+   animates only `opacity` as a whole — 6 animations on the compositor, not one per bulb.
    With reduced motion (styles/effects.css) they simply stay lit. */
 
 .ny-garland {
-  display: flex;
-  justify-content: center; /* too many spans → both ends are clipped evenly */
   height: 28px;
   overflow: hidden;
   -webkit-mask-image: linear-gradient(to right, transparent, #000 5%, #000 95%, transparent);
   mask-image: linear-gradient(to right, transparent, #000 5%, #000 95%, transparent);
+}
+
+/* The rows lie on top of each other with the same scallops, so the bulbs line up */
+.ny-garland-row {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  justify-content: center; /* too many spans → both ends are clipped evenly */
 }
 
 /* One scallop. As many as fit the screen comfortably; the rest are hidden */
@@ -56,7 +63,7 @@
   overflow: visible;
 }
 
-/* A bulb hangs from the wire at (--x, --y), square to it (--tilt) */
+/* A bulb hangs from the wire at (--x, --y), square to it (--tilt); each row draws one part of it */
 .ny-bulb {
   position: absolute;
   left: var(--x);
@@ -67,8 +74,8 @@
   transform: rotate(var(--tilt, 0deg));
   transform-origin: 50% 0;
 }
-/* Socket */
-.ny-bulb::before {
+/* Socket (on the still wire row) */
+.ny-bulb-socket::before {
   content: "";
   position: absolute;
   top: -0.5px;
@@ -79,7 +86,8 @@
   background: linear-gradient(180deg, #ecdcb8, #7d6136);
 }
 /* Glass */
-.ny-bulb-glass {
+.ny-bulb-glass::before {
+  content: "";
   position: absolute;
   top: 2.25px;
   left: 0;
@@ -88,10 +96,10 @@
   border-radius: 50% 50% 50% 50% / 42% 42% 58% 58%;
   background: radial-gradient(circle at 50% 38%, #fff 0, rgb(var(--c)) 48%, rgb(var(--c) / 0.6) 100%);
   box-shadow: 0 0 5px rgb(var(--c) / 0.75);
-  animation: ny-bulb var(--d, 3.4s) ease-in-out var(--delay, 0s) infinite;
 }
 /* Halo */
-.ny-bulb-glow {
+.ny-bulb-glow::before {
+  content: "";
   position: absolute;
   top: 6px;
   left: 50%;
@@ -100,6 +108,14 @@
   margin: -14px 0 0 -14px;
   border-radius: 50%;
   background: radial-gradient(closest-side, rgb(var(--c) / 0.42), rgb(var(--c) / 0.12) 55%, transparent);
+}
+
+/* A group's layers breathe (garland.tsx → GROUPS sets --d / --delay) */
+.ny-garland-glasses {
+  opacity: 1;
+  animation: ny-bulb var(--d, 3.4s) ease-in-out var(--delay, 0s) infinite;
+}
+.ny-garland-glows {
   opacity: 0.85;
   animation: ny-glow var(--d, 3.4s) ease-in-out var(--delay, 0s) infinite;
 }

@@ -5,57 +5,83 @@ import { cn } from "@/lib/utils";
 type IconProps = SVGProps<SVGSVGElement> & { size?: number };
 
 /**
- * The IDX mark, drawn for the screen after the original artwork (assets/brand/idx-icon.png, whose
- * glassy details turn to mush at logo sizes): a gold «i», a gold «D» with a black counter and a
- * gold «X» in it. Flat shapes on a 32 grid with even 4–5 unit strokes, so it reads from 16 px (the
- * browser tab) up. Shared by LogoMark, the preloader (which draws it line by line) and
- * app/icon.svg — keep them in sync.
+ * The IDX logotype (the variant picked from the logo sheet): a heavy geometric «I», a blocky «D» with
+ * a slit counter and a wide «X» whose left notch takes the «D»'s round side. Flat shapes on a
+ * 44.25 × 20 grid, the same gap (≈1.75) between the letters; gold with a polished top (MarkDefs).
+ * Shared by LogoMark, the preloader (which draws it line by line), the New Year snow caps
+ * (features/new-year/logo-snow.tsx) and app/icon.svg — keep them in sync.
  */
-export const IDX_MARK = {
-  dot: { cx: 5.75, cy: 6.75, r: 2.75 },
-  stem: "M3 14.25a2.75 2.75 0 0 1 5.5 0v11a2.75 2.75 0 0 1-5.5 0Z",
-  d: "M11.75 4H17.5a12 12 0 0 1 0 24H11.75a1.25 1.25 0 0 1-1.25-1.25V5.25A1.25 1.25 0 0 1 11.75 4Z",
-  counter: "M14.75 8.25H17.5a7.75 7.75 0 0 1 0 15.5H14.75Z",
-  x: "M17 12.8l5.2 6.4M22.2 12.8l-5.2 6.4",
-  /** Light catching the top of the «D», like the polished metal of the original. */
-  gloss: "M12 5.4H17.5c3.4 0 6.5 1.3 8.7 3.4-4.4-1.4-9.6-1.4-14.2.3Z",
+const IDX_MARK = {
+  width: 44.25,
+  height: 20,
+  i: "M0 0H5.5V20H0Z",
+  d: "M7.25 0H15.25A10 10 0 0 1 15.25 20H7.25Z",
+  /** The «D»'s hole: cut out of it (even-odd), so the page shows through. */
+  counter: "M12.75 7H15.25A3 3 0 0 1 15.25 13H12.75Z",
+  x: "M22.25 0H29.25L33.25 5.333L37.25 0H44.25L36.75 10L44.25 20H37.25L33.25 14.667L29.25 20H22.25L29.75 10Z",
 } as const;
+
+/** The mark's width for a given height, px. */
+const markWidth = (height: number) => Math.round(((height * IDX_MARK.width) / IDX_MARK.height) * 100) / 100;
 
 /** Gradients of the mark; `id` prefixes keep the logo and the preloader's copy apart. */
 function MarkDefs({ id }: { id: string }) {
   return (
     <defs>
-      <linearGradient id={`${id}-gold`} x1="0" y1="0" x2="1" y2="1">
-        <stop stopColor="#fff6dc" />
-        <stop offset=".25" stopColor="#f2d699" />
-        <stop offset=".52" stopColor="#d2a45c" />
-        <stop offset=".8" stopColor="#9c6d2e" />
-        <stop offset="1" stopColor="#e9c57f" />
+      {/* One sweep of metal across the whole word: pale on the «I», deep gold on the «X», a glint at its end */}
+      <linearGradient id={`${id}-gold`} x1="0" y1="0" x2={IDX_MARK.width} y2={IDX_MARK.height} gradientUnits="userSpaceOnUse">
+        <stop stopColor="#fff3d6" />
+        <stop offset=".22" stopColor="#f0d08f" />
+        <stop offset=".5" stopColor="#d6a95f" />
+        <stop offset=".78" stopColor="#ad7d3c" />
+        <stop offset="1" stopColor="#edcc8a" />
       </linearGradient>
-      <linearGradient id={`${id}-x`} x1="17" y1="12.8" x2="22.2" y2="19.2" gradientUnits="userSpaceOnUse">
-        <stop stopColor="#fff6dc" />
-        <stop offset=".5" stopColor="#e5bd72" />
-        <stop offset="1" stopColor="#a8783a" />
+      {/* Light catching the top edge, like polished metal */}
+      <linearGradient id={`${id}-sheen`} x1="0" y1="0" x2="0" y2={IDX_MARK.height} gradientUnits="userSpaceOnUse">
+        <stop stopColor="#fff" stopOpacity=".4" />
+        <stop offset=".4" stopColor="#fff" stopOpacity="0" />
       </linearGradient>
     </defs>
   );
 }
 
-/** The logo (header, footer, sign-in card). Decorative: the link around it carries the name. */
-export function LogoMark({ size = 32, className, ...props }: IconProps) {
+/** The three letters filled with one paint. */
+function MarkShapes({ fill }: { fill: string }) {
+  return (
+    <g fill={fill}>
+      <path d={IDX_MARK.i} />
+      <path d={IDX_MARK.d + IDX_MARK.counter} fillRule="evenodd" />
+      <path d={IDX_MARK.x} />
+    </g>
+  );
+}
+
+type MarkProps = Omit<SVGProps<SVGSVGElement>, "width" | "height"> & {
+  /** Height of the letters, px; the width follows (≈2.2×). */
+  height?: number;
+};
+
+/**
+ * The logo (header, footer, sign-in card). Decorative: the link around it carries the name.
+ * `overflow: visible`: the New Year snow rises a little above the letters.
+ */
+export function LogoMark({ height = 18, className, ...props }: MarkProps) {
   const id = "idx-logo";
   return (
-    <svg width={size} height={size} viewBox="0 0 32 32" fill="none" aria-hidden className={cn("shrink-0", className)} {...props}>
+    <svg
+      width={markWidth(height)}
+      height={height}
+      viewBox={`0 0 ${IDX_MARK.width} ${IDX_MARK.height}`}
+      fill="none"
+      overflow="visible"
+      aria-hidden
+      className={cn("shrink-0", className)}
+      {...props}
+    >
       <MarkDefs id={id} />
-      <g fill={`url(#${id}-gold)`}>
-        <circle {...IDX_MARK.dot} />
-        <path d={IDX_MARK.stem} />
-        <path d={IDX_MARK.d} />
-      </g>
-      <path d={IDX_MARK.gloss} fill="#fff" fillOpacity=".28" />
-      <path d={IDX_MARK.counter} fill="#08090b" />
-      <path d={IDX_MARK.x} stroke={`url(#${id}-x)`} strokeWidth="2.3" strokeLinecap="round" />
-      {/* New Year theme (features/new-year): snow caps on the mark */}
+      <MarkShapes fill={`url(#${id}-gold)`} />
+      <MarkShapes fill={`url(#${id}-sheen)`} />
+      {/* New Year theme (features/new-year): snow caps on the letters */}
       <NewYearLogoSnow />
     </svg>
   );
@@ -63,35 +89,31 @@ export function LogoMark({ size = 32, className, ...props }: IconProps) {
 
 /**
  * The mark for the preloader: its gold outlines draw themselves (pathLength = 1 for the dash
- * animation), then the gold and the black fill in under them and the outlines melt into the fill;
- * the «X» is a line itself and stays (styles/components.css → .preloader-*).
+ * animation), the «I» and the «D» first, then the counter and the «X»; the gold fills in under them
+ * and the outlines melt into it (styles/components.css → .preloader-*).
  */
-export function LogoMarkDrawn({ size = 88 }: { size?: number }) {
+export function LogoMarkDrawn({ height = 56 }: { height?: number }) {
   const id = "idx-pl";
+  const line = { stroke: `url(#${id}-gold)`, strokeWidth: 0.6, strokeLinejoin: "round", pathLength: 1 } as const;
   return (
-    <svg width={size} height={size} viewBox="0 0 32 32" fill="none" aria-hidden className="relative block">
+    <svg
+      width={markWidth(height)}
+      height={height}
+      viewBox={`0 0 ${IDX_MARK.width} ${IDX_MARK.height}`}
+      fill="none"
+      overflow="visible"
+      aria-hidden
+      className="relative block"
+    >
       <MarkDefs id={id} />
       <g className="preloader-plate">
-        <g fill={`url(#${id}-gold)`}>
-          <circle {...IDX_MARK.dot} />
-          <path d={IDX_MARK.stem} />
-          <path d={IDX_MARK.d} />
-        </g>
-        <path d={IDX_MARK.gloss} fill="#fff" fillOpacity=".28" />
-        <path d={IDX_MARK.counter} fill="#08090b" />
+        <MarkShapes fill={`url(#${id}-gold)`} />
+        <MarkShapes fill={`url(#${id}-sheen)`} />
       </g>
-      <path d={IDX_MARK.d} stroke={`url(#${id}-gold)`} strokeWidth="0.7" pathLength={1} className="preloader-stroke" />
-      <path d={IDX_MARK.stem} stroke={`url(#${id}-gold)`} strokeWidth="0.7" pathLength={1} className="preloader-stroke" />
-      <circle {...IDX_MARK.dot} stroke={`url(#${id}-gold)`} strokeWidth="0.7" pathLength={1} className="preloader-stroke" />
-      <path d={IDX_MARK.counter} stroke={`url(#${id}-gold)`} strokeWidth="0.5" pathLength={1} className="preloader-stroke preloader-stroke-late" />
-      <path
-        d={IDX_MARK.x}
-        stroke={`url(#${id}-x)`}
-        strokeWidth="2.3"
-        strokeLinecap="round"
-        pathLength={1}
-        className="preloader-stroke preloader-stroke-late preloader-stroke-keep"
-      />
+      <path d={IDX_MARK.i} {...line} className="preloader-stroke" />
+      <path d={IDX_MARK.d} {...line} className="preloader-stroke" />
+      <path d={IDX_MARK.counter} {...line} strokeWidth={0.45} className="preloader-stroke preloader-stroke-late" />
+      <path d={IDX_MARK.x} {...line} className="preloader-stroke preloader-stroke-late" />
     </svg>
   );
 }
@@ -123,6 +145,19 @@ export function TelegramIcon({ size = 18, ...props }: IconProps) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" aria-hidden {...props}>
       <path d="M21.94 4.3a1.5 1.5 0 0 0-1.6-.23L2.9 11.05c-.9.37-.87 1.66.04 1.99l4.37 1.57 1.7 5.33c.2.62.98.82 1.45.37l2.47-2.36 4.6 3.4c.57.42 1.38.12 1.54-.57l3.36-14.9a1.5 1.5 0 0 0-.49-1.58zM9.9 14.37l-.53 3.2-1.13-3.55 9.63-6.1-7.97 6.45z" />
+    </svg>
+  );
+}
+
+/** Yandex's mark (the red circle with «Я»): «Войти с Яндекс ID». Keeps its own colours. */
+export function YandexIcon({ size = 18, ...props }: IconProps) {
+  return (
+    <svg width={size} height={size} viewBox="2 2 20 20" aria-hidden {...props}>
+      <circle cx="12" cy="12" r="10" fill="#FC3F1D" />
+      <path
+        fill="#fff"
+        d="M13.32 7.666h-.924c-1.694 0-2.585.858-2.585 2.123 0 1.43.616 2.1 1.881 2.959l1.045.704-3.003 4.487H7.49l2.695-4.014c-1.55-1.111-2.42-2.19-2.42-4.015 0-2.288 1.595-3.85 4.62-3.85h3.003v11.868H13.32V7.666z"
+      />
     </svg>
   );
 }

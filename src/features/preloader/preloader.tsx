@@ -5,11 +5,16 @@ import { LogoMarkDrawn } from "@/components/icons";
 import { BOOT_SEEN_KEY, isBackdropReady, setBootPhase } from "@/lib/boot";
 
 /** Shortest time on screen, ms since the navigation started: the logo has time to draw itself. */
-const MIN_FIRST = 1500;
+const MIN_FIRST = 1200;
 /** Reloads in the same tab: everything is cached, don't make the visitor wait. */
 const MIN_REPEAT = 500;
 /** Longest wait: after that the site opens even if something is still loading. */
-const MAX_WAIT = 7000;
+const MAX_WAIT = 5000;
+/**
+ * Once the fonts and the page are in, the planet gets this much longer, ms; then the site opens
+ * anyway and the planet fades in when it's ready (its shaders may take the GPU seconds to compile).
+ */
+const PLANET_GRACE = 500;
 /** The exit (iris opening), ms: matches `.preloader[data-state="reveal"]` in styles/components.css. */
 const EXIT = 1300;
 /** The render counter runs over 4 s of timeline at 25 fps. */
@@ -60,6 +65,8 @@ export function Preloader() {
 
     let shown = 0;
     let last = performance.now();
+    /** When the fonts and the page were both in. */
+    let restAt = 0;
     let frame = 0;
     let timer = 0;
 
@@ -92,8 +99,10 @@ export function Preloader() {
     const tick = (now: number) => {
       const dt = Math.min(0.1, Math.max(0, (now - last) / 1000));
       last = now;
-      const parts = Number(fonts) + Number(loaded) + Number(isBackdropReady());
-      const ready = (parts === 3 && now >= minTime) || now >= MAX_WAIT;
+      const planet = isBackdropReady();
+      const parts = Number(fonts) + Number(loaded) + Number(planet);
+      if (fonts && loaded && !restAt) restAt = now;
+      const ready = (fonts && loaded && now >= minTime && (planet || now - restAt > PLANET_GRACE)) || now >= MAX_WAIT;
       // Creeps on with time and with every finished part; runs to the end once everything is in
       const goal = ready ? 1 : 0.92 * (1 - Math.exp(-now / 1500)) * (0.4 + 0.2 * parts);
       shown += (Math.max(goal, shown) - shown) * (1 - Math.exp(-dt * (ready ? 9 : 3.5)));
@@ -127,7 +136,7 @@ export function Preloader() {
         <div className="relative">
           <span className="preloader-halo" />
           {/* The IDX mark: its gold outlines draw themselves, then the glass and the gold fill in */}
-          <LogoMarkDrawn size={96} />
+          <LogoMarkDrawn height={52} />
         </div>
 
         <p className="preloader-word mt-7 font-display text-sm font-semibold text-fg">IDELUXE</p>

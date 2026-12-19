@@ -1,16 +1,17 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { AudioLines, Film, FolderOpen, Hand, Magnet, MousePointer2, Pause, Play, Scissors, SkipBack, SkipForward, Sparkles, Timer, Type } from "lucide-react";
+import { AudioLines, Film, FolderOpen, Hand, Magnet, MousePointer2, Scissors, Sparkles, Timer, Type } from "lucide-react";
 import { BackgroundVideo } from "@/components/ui/background-video";
-import { ReelButton } from "@/features/reel/reel-button";
-import { ClickHint } from "@/features/reel/click-hint";
+import { LessonPlayer } from "@/features/learn/player";
+import type { FileVideo } from "@/features/learn/types";
 import { landingVideos, mediaUrl, reels } from "@/config/media";
 import { packStats } from "@/content/pack";
-import { HERO_REEL_ORIGIN } from "@/features/reel/origins";
-import { formatClock, formatNumber } from "@/lib/format";
+import { formatNumber } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { readTransitHold } from "@/lib/transit-hold";
+import { startFrameLoop } from "@/lib/frame-clock";
+import { QUALITY, readQuality } from "@/lib/quality";
 import { readVideoHold } from "@/lib/video-hold";
 import {
   Block,
@@ -21,13 +22,10 @@ import {
   PanelTitle,
   Playhead,
   Row,
-  SHORT_PANEL,
-  TransportButton,
   startScrub,
 } from "@/features/landing/sections/hero/editor/editor-parts";
 import {
   LOOP,
-  SEQ_DURATION,
   SEQ_OFFSET,
   THUMB_TILES,
   buildRows,
@@ -44,6 +42,19 @@ import {
 const THUMBS = mediaUrl("editor-thumbs.jpg");
 const WAVEFORM = musicWaveformPath();
 const pct = (seconds: number) => `${(seconds / LOOP) * 100}%`;
+/**
+ * The showreel in the program monitor's player (the tutorials' player, learn/player.tsx). Until it's
+ * in Kinescope, the site's own files; then — like a lesson, KinescopePlayer with its link.
+ */
+const SHOWREEL: FileVideo = {
+  source: "file",
+  renditions: reels.showreel.renditions,
+  aspect: reels.showreel.aspect,
+  demo: false,
+  length: reels.showreel.duration,
+};
+/** The part of the full showreel the editor's panels describe (the teaser's 16 s), wrapped round. */
+const inSequence = (t: number) => (((t - SEQ_OFFSET) % LOOP) + LOOP) % LOOP;
 const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
 
 /** Icons for the project bin, in the order of packStats: footage, presets, textures, SFX. */
@@ -80,13 +91,13 @@ export function VfxView({ active, className, ...panel }: { active: boolean; clas
   const scopeRef = useRef<HTMLCanvasElement>(null);
   const meterLRef = useRef<HTMLSpanElement>(null);
   const meterRRef = useRef<HTMLSpanElement>(null);
-  const timecodeRef = useRef<HTMLSpanElement>(null);
   const renderPctRef = useRef<HTMLSpanElement>(null);
   const playheadRef = useRef<HTMLDivElement>(null);
   const exportBarRef = useRef<HTMLDivElement>(null);
+  /** The muted teaser under the player's cover, then — once started — the full showreel. */
   const videoRef = useRef<HTMLVideoElement | null>(null);
+  const fullRef = useRef<HTMLVideoElement | null>(null);
 
-  const [userPaused, setUserPaused] = useState(false);
   const [current, setCurrent] = useState({ clip: 0, layer: -1 });
   const [inView, setInView] = useState(false);
 
@@ -101,6 +112,14 @@ export function VfxView({ active, className, ...panel }: { active: boolean; clas
   const onVideo = useCallback((el: HTMLVideoElement | null) => {
     videoRef.current = el;
   }, []);
+  const onFull = useCallback((el: HTMLVideoElement | null) => {
+    fullRef.current = el;
+  }, []);
+
+  // Another tab opened: the showreel with sound stops too
+  useEffect(() => {
+    if (!active) fullRef.current?.pause();
+  }, [active]);
 
   useEffect(() => {
     const el = rootRef.current;
@@ -110,7 +129,7 @@ export function VfxView({ active, className, ...panel }: { active: boolean; clas
     return () => observer.disconnect();
   }, []);
 
-  /* ── One rAF loop drives the whole view from the video's clock (no re-renders except on cuts) ── */
+  /* ── One loop drives the whole view from the video's clock (no re-renders except on cuts) ── */
   useEffect(() => {
     if (!inView || !active) return;
     const off = document.createElement("canvas");
@@ -124,34 +143,28 @@ export function VfxView({ active, className, ...panel }: { active: boolean; clas
     let lastClip = -1;
     let lastLayer = -2;
     let lastT = -1;
-    let lastCode = "";
     let lastPct = "";
-    let raf = 0;
-    let lastTick = 0;
     const html = document.documentElement;
 
-    const tick = (now: number) => {
-      raf = requestAnimationFrame(tick);
+    const tick = () => {
       // Hidden behind the open reel player, or a page switch is under way (the video is paused
       // too, lib/transit-hold.ts): nothing to update, the frames go to the camera flight
       if (readVideoHold() || readTransitHold()) return;
-      // ~50–60 updates a second are plenty for a playhead and some readouts (the video itself
-      // plays at 24–30 fps); on 120/144 Hz screens this halves the work
-      if (now - lastTick < 1000 / 60 - 2) return;
-      lastTick = now;
-      const v = videoRef.current;
-      const t = v && v.readyState >= 1 ? v.currentTime : 0;
+      // The full showreel once it has started (its time mapped onto the panels' 16 s), else the teaser
+      const full = fullRef.current;
+      const fullOn = Boolean(full && full.readyState >= 1 && (full.currentTime > 0 || !full.paused));
+      const v = fullOn ? full : videoRef.current;
+      const raw = v && v.readyState >= 1 ? v.currentTime : 0;
+      const t = fullOn ? inSequence(raw) : raw;
       const playing = Boolean(v && !v.paused && v.readyState >= 2);
       // Paused and already drawn: only the meters may still be settling
       if (t === lastT && !playing && level < 0.005) return;
       lastT = t;
-      const d = v && Number.isFinite(v.duration) && v.duration > 0 ? v.duration : LOOP;
+      const d = !fullOn && v && Number.isFinite(v.duration) && v.duration > 0 ? v.duration : LOOP;
       const k = clamp01(t / d);
       // Playheads move by transform (no layout); text is only rewritten when it changes
       if (playheadRef.current) playheadRef.current.style.transform = `translateX(${(k * 100).toFixed(3)}%)`;
       if (exportBarRef.current) exportBarRef.current.style.transform = `scaleX(${k.toFixed(4)})`;
-      const code = timecode(SEQ_OFFSET + t);
-      if (code !== lastCode && timecodeRef.current) timecodeRef.current.textContent = lastCode = code;
       const pctText = `${Math.floor(k * 100)} %`;
       if (pctText !== lastPct && renderPctRef.current) renderPctRef.current.textContent = lastPct = pctText;
 
@@ -170,8 +183,14 @@ export function VfxView({ active, className, ...panel }: { active: boolean; clas
       const lp = l ? clamp01((t - l.start) / (l.end - l.start)) : 0;
       const fxPanel = fxRef.current;
       if (fxPanel) {
-        fxPanel.style.setProperty("--lp", String(p));
-        fxPanel.style.setProperty("--lpl", String(lp));
+        // The lanes' playheads move by transform, each on its own (a custom property on the panel
+        // restyled its whole subtree every frame, and `left` relaid it out)
+        const clipX = `translateX(${(p * 100).toFixed(2)}%)`;
+        const layerX = `translateX(${(lp * 100).toFixed(2)}%)`;
+        fxPanel.querySelectorAll<HTMLElement>("[data-lane-head]").forEach((el) => {
+          const x = el.dataset.laneHead === "layer" ? layerX : clipX;
+          if (el.style.transform !== x) el.style.transform = x;
+        });
         const els = fxPanel.querySelectorAll<HTMLElement>("[data-fx-value]");
         const rowsNow = rowsRef.current;
         els.forEach((el, i) => {
@@ -183,8 +202,10 @@ export function VfxView({ active, className, ...panel }: { active: boolean; clas
       }
 
       // Live luma waveform + meters (motion energy, punched up on every cut). Reading video pixels
-      // back from the GPU is the costly part: ~15 times a second, and not during a camera flight
-      if (playing && scopeOk && octx && ++frame % 4 === 0 && !html.hasAttribute("data-flying")) {
+      // back from the GPU is the costly part: as often as the render level allows (lib/quality.ts:
+      // 15 / 6 / 3 a second, of this loop's 30 ticks), and not during a camera flight
+      const scopeFps = QUALITY[readQuality()].scopeFps;
+      if (playing && scopeOk && octx && scopeFps > 0 && ++frame % Math.round(30 / scopeFps) === 0 && !html.hasAttribute("data-flying")) {
         try {
           octx.drawImage(v!, 0, 0, 64, 36);
           const data = octx.getImageData(0, 0, 64, 36).data;
@@ -221,49 +242,37 @@ export function VfxView({ active, className, ...panel }: { active: boolean; clas
       if (meterLRef.current) meterLRef.current.style.transform = `scaleY(${level.toFixed(3)})`;
       if (meterRRef.current) meterRRef.current.style.transform = `scaleY(${(level * (0.9 + 0.08 * Math.sin(t * 17))).toFixed(3)})`;
     };
-    raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
+    // A playhead and some readouts: 30 updates a second are plenty (the video itself plays at 24–30 fps)
+    const loop = startFrameLoop(tick, () => 30);
+    return () => loop.stop();
   }, [inView, active]);
 
-  /* ── Transport ── */
-  const seek = useCallback((t: number) => {
-    const v = videoRef.current;
-    if (!v) return;
-    const d = Number.isFinite(v.duration) && v.duration > 0 ? v.duration : LOOP;
-    v.currentTime = Math.min(d - 0.01, Math.max(0, t));
-  }, []);
-
-  const jump = (dir: -1 | 1) => {
-    const v = videoRef.current;
-    if (!v) return;
-    const i = Math.max(0, indexAt(clips, v.currentTime));
-    if (dir === 1) return seek(clips[(i + 1) % clips.length].start + 0.01);
-    const intoClip = v.currentTime - clips[i].start;
-    seek(clips[intoClip > 0.25 || i === 0 ? i : i - 1].start + 0.01);
-  };
-
-  /** Click or drag anywhere on the tracks to scrub. */
+  /* ── Timeline scrub: the teaser, or the full showreel within the panels' 16 s ── */
   const onScrub = (e: React.PointerEvent<HTMLDivElement>) =>
     startScrub(e, (k) => {
+      const full = fullRef.current;
+      if (full && (full.currentTime > 0 || !full.paused)) {
+        full.currentTime = SEQ_OFFSET + k * LOOP;
+        return;
+      }
       const v = videoRef.current;
       if (!v) return;
-      seek(k * (Number.isFinite(v.duration) && v.duration > 0 ? v.duration : LOOP));
+      const d = Number.isFinite(v.duration) && v.duration > 0 ? v.duration : LOOP;
+      v.currentTime = Math.min(d - 0.01, Math.max(0, k * d));
     });
 
   return (
     <div ref={rootRef} className={className} {...panel}>
       {/* Panels */}
-      {/* Desktop: effect controls | program monitor | scopes. The monitor's column may be set from
-          outside (--editor-monitor: the hero fits it to the screen height), the side panels then
-          share the rest 250 : 190; without it they are 250 / 190 px and the monitor takes the rest */}
+      {/* Desktop: effect controls | program monitor | scopes. The side panels are 250 / 190 px and
+          the monitor takes the rest, on any screen height (--editor-monitor may override its column) */}
       <div className="grid grid-cols-1 gap-px bg-white/[0.05] md:grid-cols-[minmax(0,1fr)_190px] lg:grid-cols-[minmax(0,1fr)_var(--editor-monitor,calc(100%_-_442px))_minmax(0,0.76fr)]">
         {/* Effect controls of the clip under the playhead */}
         <aside
           ref={fxRef}
           aria-hidden
           data-enter
-          className={cn("hidden flex-col bg-ink-900/60 p-3 lg:flex", SHORT_PANEL)}
-          style={{ ["--lp" as string]: 0, ["--lpl" as string]: 0 }}
+          className="hidden flex-col bg-ink-900/60 p-3 lg:flex"
         >
           <PanelTitle>Элементы управления эффектами</PanelTitle>
           <div className="mt-2.5 flex items-center gap-2 rounded-lg border border-white/6 bg-white/[0.03] px-2 py-1.5">
@@ -299,10 +308,10 @@ export function VfxView({ active, className, ...panel }: { active: boolean; clas
                           style={{ left: `${k * 100}%` }}
                         />
                       ))}
-                      <span
-                        className="absolute inset-y-0 w-px bg-accent-soft shadow-[0_0_4px_rgb(var(--rgb-accent)/0.7)]"
-                        style={{ left: row.layer ? "calc(var(--lpl) * 100%)" : "calc(var(--lp) * 100%)" }}
-                      />
+                      {/* The playhead: a lane-wide layer moved by transform (the tick), the line at its left edge */}
+                      <span data-lane-head={row.layer ? "layer" : "clip"} className="absolute inset-0 will-change-transform">
+                        <span className="absolute inset-y-0 left-0 w-px bg-accent-soft shadow-[0_0_4px_rgb(var(--rgb-accent)/0.7)]" />
+                      </span>
                     </span>
                   </div>
                 </li>
@@ -310,8 +319,8 @@ export function VfxView({ active, className, ...panel }: { active: boolean; clas
             })}
           </ul>
 
-          {/* Project bin = what's inside IDX PACK (hidden on short screens: the hero needs the height) */}
-          <div className="mt-auto border-t border-white/6 pt-2.5 short:hidden">
+          {/* Project bin = what's inside IDX PACK */}
+          <div className="mt-auto border-t border-white/6 pt-2.5">
             <PanelTitle>Проект · IDX PACK</PanelTitle>
             <ul className="mt-1.5 grid grid-cols-2 gap-1">
               {packStats.map((s, i) => {
@@ -337,54 +346,30 @@ export function VfxView({ active, className, ...panel }: { active: boolean; clas
             </span>
           </div>
 
-          <div id={HERO_REEL_ORIGIN} data-reel-tilt="0" className="relative aspect-video overflow-hidden rounded-lg bg-black">
-            <BackgroundVideo
-              video={landingVideos.reelTeaser}
-              priority
-              paused={userPaused || !active}
-              onVideo={onVideo}
-              className="absolute inset-0"
-            />
-            {/* Action-safe / title-safe guides and centre cross, like a real program monitor */}
-            <div aria-hidden className="pointer-events-none absolute inset-[5%] rounded-[2px] border border-dashed border-white/[0.12]" />
-            <div aria-hidden className="pointer-events-none absolute inset-[10%] rounded-[2px] border border-white/[0.06]" />
-            <div aria-hidden className="pointer-events-none absolute top-1/2 left-1/2 h-3 w-px -translate-1/2 bg-white/20" />
-            <div aria-hidden className="pointer-events-none absolute top-1/2 left-1/2 h-px w-3 -translate-1/2 bg-white/20" />
-
-            <ReelButton
-              reel="showreel"
-              origin={`#${HERO_REEL_ORIGIN}`}
-              aria-label={`Смотреть шоурил IDELUXE со звуком, ${formatClock(reels.showreel.duration)}`}
-              className="group/hint absolute inset-0 cursor-pointer rounded-lg focus-visible:-outline-offset-2"
-            >
-              <ClickHint label="Смотреть со звуком" delay={2} className="max-sm:scale-[0.85]" />
-            </ReelButton>
-          </div>
-
-          {/* Transport */}
-          <div className="mt-2 flex items-center gap-2 px-0.5">
-            <span ref={timecodeRef} className="font-mono text-[12px] text-accent-soft tabular-nums">
-              {timecode(SEQ_OFFSET)}
-            </span>
-            <div className="mx-auto flex items-center gap-1">
-              <TransportButton label="К предыдущей склейке" onClick={() => jump(-1)}>
-                <SkipBack size={13} />
-              </TransportButton>
-              <TransportButton label={userPaused ? "Воспроизвести" : "Пауза"} onClick={() => setUserPaused((v) => !v)} primary>
-                {userPaused ? <Play size={14} className="translate-x-px" /> : <Pause size={14} />}
-              </TransportButton>
-              <TransportButton label="К следующей склейке" onClick={() => jump(1)}>
-                <SkipForward size={13} />
-              </TransportButton>
-            </div>
-            <span aria-hidden className="font-mono text-[12px] text-dim tabular-nums">
-              {timecode(SEQ_DURATION)}
-            </span>
-          </div>
+          {/* The tutorials' player: until it's started, the muted teaser loops under its play button
+              (the monitor's safe guides over it); then the full showreel with sound and the player's
+              own transport — timeline, ±10 s, sound, speed, quality, full screen */}
+          <LessonPlayer
+            variant="embed"
+            title="Шоурил IDELUXE"
+            video={SHOWREEL}
+            chapters={[]}
+            fallbackDuration={reels.showreel.duration}
+            resumeAt={null}
+            endTitle="Шоурил просмотрен"
+            onVideo={onFull}
+            cover={
+              <>
+                <BackgroundVideo video={landingVideos.reelTeaser} priority paused={!active} onVideo={onVideo} className="absolute inset-0" />
+                {/* Action-safe / title-safe guides and centre cross, like a real program monitor */}
+                <div aria-hidden className="pointer-events-none absolute inset-[5%] rounded-[2px] border border-dashed border-white/[0.12]" />
+                <div aria-hidden className="pointer-events-none absolute inset-[10%] rounded-[2px] border border-white/[0.06]" />
+              </>
+            }
+          />
         </div>
-
         {/* Scopes, meters, clip info */}
-        <aside aria-hidden data-enter className={cn("hidden flex-col bg-ink-900/60 p-3 [--d:2] md:flex", SHORT_PANEL)}>
+        <aside aria-hidden data-enter className="hidden flex-col bg-ink-900/60 p-3 [--d:2] md:flex">
           <PanelTitle>Lumetri Scopes</PanelTitle>
           <div className="relative mt-2 aspect-[16/10] overflow-hidden rounded-md border border-white/6 bg-[#050608]">
             {[0, 25, 50, 75, 100].map((ire) => (
@@ -417,8 +402,8 @@ export function VfxView({ active, className, ...panel }: { active: boolean; clas
             </dl>
           </div>
 
-          {/* Export queue follows the playhead (hidden on short screens, like the project bin) */}
-          <div className="mt-auto border-t border-white/6 pt-2.5 short:hidden">
+          {/* Export queue follows the playhead */}
+          <div className="mt-auto border-t border-white/6 pt-2.5">
             <PanelTitle>Очередь экспорта</PanelTitle>
             <div className="mt-1.5 rounded-md bg-white/[0.03] px-2 py-1.5">
               <div className="flex items-center justify-between text-[10px]">
@@ -426,7 +411,7 @@ export function VfxView({ active, className, ...panel }: { active: boolean; clas
                 <span ref={renderPctRef} className="font-mono text-accent-soft">0 %</span>
               </div>
               <div className="mt-1.5 h-1 overflow-hidden rounded-full bg-white/[0.07]">
-                <div ref={exportBarRef} className="h-full origin-left rounded-full bg-gradient-to-r from-accent-strong to-accent-soft" style={{ transform: "scaleX(0)" }} />
+                <div ref={exportBarRef} className="h-full origin-left rounded-full bg-gradient-to-r from-accent-strong to-accent-soft will-change-transform" style={{ transform: "scaleX(0)" }} />
               </div>
             </div>
           </div>
@@ -474,7 +459,7 @@ export function VfxView({ active, className, ...panel }: { active: boolean; clas
               </Lane>
             </Row>
             <Row label="V2">
-              <Lane className="h-3.5 sm:h-5 short:h-4">
+              <Lane className="h-3.5 sm:h-5">
                 {fxLayers.map((c, i) => (
                   <Block key={i} start={c.start} end={c.end} total={LOOP} active={i === current.layer} className="border-accent/40 bg-accent/15 pl-2.5 text-accent-soft">
                     {c.end - c.start >= 0.55 && <span className="hidden truncate lg:block">{c.name}</span>}
@@ -485,7 +470,7 @@ export function VfxView({ active, className, ...panel }: { active: boolean; clas
               </Lane>
             </Row>
             <Row label="V1">
-              <Lane className="h-6 sm:h-9 short:h-7">
+              <Lane className="h-6 sm:h-9">
                 {clips.map((c, i) => {
                   const long = c.end - c.start >= 0.8;
                   return (
@@ -507,7 +492,7 @@ export function VfxView({ active, className, ...panel }: { active: boolean; clas
               </Lane>
             </Row>
             <Row label="A1">
-              <Lane className="h-5 sm:h-7 short:h-5">
+              <Lane className="h-5 sm:h-7">
                 <div className="absolute inset-0 overflow-hidden rounded-[5px] border border-teal/30 bg-teal/[0.07]">
                   <svg viewBox="0 0 100 20" preserveAspectRatio="none" className="size-full">
                     <path d={WAVEFORM} fill="rgb(143 185 174 / 0.55)" />
@@ -516,7 +501,7 @@ export function VfxView({ active, className, ...panel }: { active: boolean; clas
                 </div>
               </Lane>
             </Row>
-            <Row label="A2" className="short:hidden">
+            <Row label="A2">
               <Lane className="h-3.5 sm:h-4">
                 {sfx.map((c, i) => (
                   <Block key={i} start={c.start} end={c.end} total={LOOP} className="border-sky/40 bg-[repeating-linear-gradient(90deg,rgb(147_178_212/0.35)_0_1px,transparent_1px_3px)] text-sky">

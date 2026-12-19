@@ -129,19 +129,22 @@
    Phones: the player, the title, the chapters, the rest, the section's list. Desktop: the chapters
    beside the player (exactly its height, scrolling inside: `contain: size` keeps their length out
    of the row's), the section's list under them. */
+/* The title above the player (across both columns on desktop, so the chapters stay exactly the
+   player's height), the lesson's facts and buttons in a slim row under it */
 .lesson-grid {
   display: grid;
   gap: 1.25rem;
-  grid-template-areas: "stage" "head" "chapters" "body" "list";
+  grid-template-areas: "head" "stage" "meta" "chapters" "body" "list";
 }
 @media (min-width: 64rem) {
   .lesson-grid {
     grid-template-columns: minmax(0, 1fr) 21rem;
     grid-template-areas:
+      "head head"
       "stage chapters"
-      "head list"
+      "meta list"
       "body list";
-    grid-template-rows: auto auto 1fr;
+    grid-template-rows: auto auto auto 1fr;
     column-gap: 1.5rem;
   }
   .lesson-area-chapters {
@@ -162,6 +165,9 @@
 .lesson-area-head {
   grid-area: head;
 }
+.lesson-area-meta {
+  grid-area: meta;
+}
 .lesson-area-chapters {
   grid-area: chapters;
 }
@@ -170,41 +176,4 @@
 }
 .lesson-area-list {
   grid-area: list;
-}
-
-/* ── Player (player.tsx) ── */
-/* Big feedback in the middle on play / pause / a jump, fading out */
-.player-flash {
-  animation: player-flash 0.6s ease-out forwards;
-}
-@keyframes player-flash {
-  from {
-    opacity: 1;
-    transform: scale(0.8);
-  }
-  to {
-    opacity: 0;
-    transform: scale(1.25);
-  }
-}
-/* The timeline's hover tip follows the pointer (left set by script) */
-.player-tip {
-  opacity: 0;
-  transform: translate3d(-50%, 4px, 0);
-  transition:
-    opacity 0.15s ease,
-    transform 0.2s ease;
-}
-.player-timeline:hover .player-tip,
-.player-timeline[data-scrub] .player-tip {
-  opacity: 1;
-  transform: translate3d(-50%, 0, 0);
-}
-/* The bar thickens under the pointer */
-.player-track {
-  transition: height 0.2s ease;
-}
-.player-timeline:hover .player-track,
-.player-timeline[data-scrub] .player-track {
-  height: 0.5rem;
 }

@@ -57,9 +57,9 @@ const streamHeaders = {
 };
 
 /**
- * AI assistant — part of IDX PRO (content/plans.ts). Protected by:
+ * AI assistant — part of IDX BASE (content/plans.ts). Protected by:
  * - same-origin check (only this site's pages; requests without Origin are refused);
- * - the session and the plan: no account → 401 `auth`, no PRO → 403 `plan` (the widget shows a lock);
+ * - the session and the plan: no account → 401 `auth`, no BASE → 403 `plan` (the widget shows a lock);
  * - body size (counted while reading), message count, per-message and total length limits;
  * - daily quotas: per account, per IP and for the whole site (in memory, see lib/server/rate-limit.ts).
  */
@@ -73,7 +73,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Войди в аккаунт, чтобы спросить ассистента.", code: "auth" }, { status: 401 });
   }
   if (!can(viewer.access, "ai")) {
-    return NextResponse.json({ error: "ИИ-ассистент открывается с подпиской IDX PRO.", code: "plan" }, { status: 403 });
+    return NextResponse.json({ error: "ИИ-ассистент открывается с IDX BASE.", code: "plan" }, { status: 403 });
   }
 
   const read = await readJsonBody(request, MAX_BODY_BYTES);

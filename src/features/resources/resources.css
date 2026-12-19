@@ -4,11 +4,6 @@
    transform / opacity (and the window's one-off clip) animate. With reduced motion
    (styles/effects.css) everything is simply in place. */
 
-/* The search field draws its own clear button */
-.res-search::-webkit-search-cancel-button {
-  -webkit-appearance: none;
-  appearance: none;
-}
 
 /* ── Sidebar: the open section's categories slide down under it ── */
 .res-collapse {

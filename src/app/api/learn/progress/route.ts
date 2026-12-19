@@ -55,10 +55,10 @@ export async function POST(request: NextRequest) {
   const parsed = parse(read.value);
   if (!parsed) return NextResponse.json({ error: "Некорректный запрос" }, { status: 400 });
 
-  const lesson = findTutorial(parsed.lesson);
-  if (!lesson) return NextResponse.json({ error: "Нет такого урока" }, { status: 404 });
+  const lesson = findTutorial(parsed.lesson, viewer.access);
+  if (!lesson) return NextResponse.json({ error: "Нет такого разбора" }, { status: 404 });
   if (!canWatchTutorial(viewer.access, lesson)) {
-    return NextResponse.json({ error: "Урок открывается с подпиской IDX PRO.", code: "plan" }, { status: 403 });
+    return NextResponse.json({ error: "Разбор открывается с IDX BASE.", code: "plan" }, { status: 403 });
   }
 
   if (!consumeDailyQuota(`learn:user:${viewer.user.id}`, DAILY_REPORTS).allowed) {

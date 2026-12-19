@@ -8,14 +8,16 @@
     "start": "next start",
     "lint": "eslint .",
     "typecheck": "next typegen && tsc --noEmit",
-    "check": "npm run lint && npm run typecheck"
+    "check": "npm run lint && npm run typecheck",
+    "kinescope:drm": "node scripts/kinescope-drm.mjs",
+    "deploy": "node scripts/deploy.mjs",
+    "env:push": "node scripts/push-env.mjs"
   },
   "dependencies": {
+    "@kinescope/player-iframe-api-loader": "0.9.0",
     "better-auth": "1.7.7",
     "lucide-react": "1.48.0",
     "next": "16.3.6",
-    "nodemailer": "10.0.15",
-    "pg": "8.23.1",
     "react": "19.3.0",
     "react-dom": "19.3.0",
     "server-only": "0.0.1"
@@ -23,7 +25,6 @@
   "devDependencies": {
     "@tailwindcss/postcss": "4.3.3",
     "@types/node": "24.19.0",
-    "@types/pg": "8.15.6",
     "@types/react": "19.3.0",
     "@types/react-dom": "19.3.0",
     "eslint": "9.39.5",

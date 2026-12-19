@@ -33,18 +33,22 @@ export const landingVideos = {
   back: loop("back", ["webm", "mp4"]),
   /** Showreel highlights (27.3–43.3 s of the reel, 16 s loop, 960 px): editor's program monitor. */
   reelTeaser: loop("reel-teaser", ["webm", "mp4"]),
-  /** «о нас»: platform walkthrough, 6:5, muted loop inside the «О нас» block. */
-  aboutLoop: loop("about-loop", ["webm", "mp4"]),
 } satisfies Record<string, VideoAsset>;
 
-/** A vertical edit of the hero editor's feed (content/edits.ts): /videos/edits/<name>.mp4 + .jpg (cover). */
-export const editMedia = (name: string) => ({ src: url(`edits/${name}.mp4`), poster: url(`edits/${name}.jpg`) });
+/**
+ * A video of the hero editor's «Edits» / «Reels» tabs (content/edits.ts):
+ * /videos/<folder>/<name>.mp4 + .jpg (cover).
+ */
+export const feedMedia = (folder: "edits" | "reels", name: string) => ({
+  src: url(`${folder}/${name}.mp4`),
+  poster: url(`${folder}/${name}.jpg`),
+});
 
 /* ───────────────────────── Reels: full videos with sound ───────────────────────── */
 
-export type ReelId = "showreel" | "about";
+export type ReelId = "showreel";
 
-/** The fixed reels below, or one built on the fly (an edit of the hero feed: `edit:<id>`). */
+/** The fixed reels below, or one built on the fly (a video of the hero editor: `edits:<id>`, `reels:<id>`). */
 export type Reel = {
   id: string;
   title: string;
@@ -74,15 +78,5 @@ export const reels: Record<ReelId, Reel> = {
       { label: "720p", src: url("showreel-720.mp4"), minWidth: 0 },
     ],
     headphones: true,
-  },
-  about: {
-    id: "about",
-    title: "IDELUXE PACK изнутри",
-    subtitle: "Бот, туториалы, пресеты, звуки и эффекты",
-    aspect: 6 / 5,
-    fps: 24,
-    duration: 37,
-    poster: url("about-full.jpg"),
-    renditions: [{ label: "1080p", src: url("about-full.mp4"), minWidth: 0 }],
   },
 };

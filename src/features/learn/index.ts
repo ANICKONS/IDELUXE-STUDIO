@@ -5,5 +5,5 @@
  * this barrel.
  */
 export { LearnCatalog } from "@/features/learn/catalog";
+export { LessonCover } from "@/features/learn/cover";
 export { LessonView } from "@/features/learn/lesson-view";
-export type { Audience, LessonCard, LessonPage, Progress, ProgressMap } from "@/features/learn/types";

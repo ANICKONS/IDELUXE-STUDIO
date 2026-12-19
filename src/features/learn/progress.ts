@@ -6,9 +6,9 @@ import type { Progress } from "@/features/learn/types";
  */
 
 /** A lesson counts as watched once this share of it is behind. */
-export const WATCHED_SHARE = 0.9;
+const WATCHED_SHARE = 0.9;
 /** Less than this into a lesson (s) isn't "started": a click on play by mistake. */
-export const STARTED_AT = 5;
+const STARTED_AT = 5;
 
 export type ProgressInput = { position?: number; duration?: number; watched?: boolean };
 

@@ -1,6 +1,7 @@
 import "server-only";
-import { tutorialCategories, type TutorialSection } from "@/content/tutorial-categories";
-import { tutorials } from "@/content/tutorials";
+import type { TutorialCategory } from "@/features/learn/categories";
+import { publishedTutorials } from "@/features/learn/catalog.server";
+import { getCategories } from "@/lib/server/content-store";
 import { inProgress, shareOf } from "@/features/learn/progress";
 import { progressFor, watchedDates } from "@/features/learn/progress.server";
 import { canWatchTutorial } from "@/lib/access-rules";
@@ -14,20 +15,21 @@ const dayOf = (ms: number) => Math.floor((ms + MSK) / DAY);
 export type LearnStats = {
   total: number;
   watched: number;
-  sections: { slug: TutorialSection; title: string; total: number; watched: number }[];
+  sections: { slug: string; category: TutorialCategory; total: number; watched: number }[];
   /** Days in a row (up to today or yesterday) with a lesson finished. */
   streak: number;
   /** The lesson to come back to: the last one started and not finished, open to this account. */
-  resume: { slug: string; title: string; section: TutorialSection; position: number; share: number } | null;
+  resume: { slug: string; title: string; section: string; position: number; share: number } | null;
 };
 
 /** What the profile («Достижения») and «Моя студия» show about the tutorials. */
 export function learnStats(userId: string, access: AccessInfo): LearnStats {
+  const tutorials = publishedTutorials();
   const progress = progressFor(userId);
-  const sections = tutorialCategories
+  const sections = getCategories()
     .map((c) => {
       const list = tutorials.filter((t) => t.section === c.slug);
-      return { slug: c.slug, title: c.title, total: list.length, watched: list.filter((t) => progress[t.slug]?.watched).length };
+      return { slug: c.slug, category: c, total: list.length, watched: list.filter((t) => progress[t.slug]?.watched).length };
     })
     .filter((s) => s.total > 0);
 

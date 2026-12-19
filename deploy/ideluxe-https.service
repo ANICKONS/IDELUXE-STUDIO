@@ -1,0 +1,8 @@
+[Unit]
+Description=IDELUXE STUDIO: HTTPS certificate once the domain points here
+After=network-online.target nginx.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/ideluxe-https

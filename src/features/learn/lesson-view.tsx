@@ -5,12 +5,12 @@ import Link from "next/link";
 import { useRef, useState } from "react";
 import { ArrowRight, ArrowUpRight, Check, ChevronRight, Clock3, FileDown, Hourglass, ListVideo, Lock, LockOpen, Sparkles, UserRoundPlus } from "lucide-react";
 import { AppTile } from "@/components/ui/app-tile";
-import { learnSectionHref, lessonHref, loginHref, registerHrefTo, resourceHref, routes } from "@/config/routes";
-import { categoryOf } from "@/content/tutorial-categories";
+import { learnSectionHref, lessonHref, loginHref, resourceHref, routes } from "@/config/routes";
 import { OpenChatButton } from "@/features/chat";
 import { LessonCover } from "@/features/learn/cover";
 import { chaptersCount, lessonsCount, minutes, ProgramTiles, SectionGlyph } from "@/features/learn/glyphs";
 import { AccessChip, ProgressLine } from "@/features/learn/lesson-card";
+import { KinescopePlayer } from "@/features/learn/kinescope-player";
 import { chapterAt, LessonPlayer, type PlayerHandle } from "@/features/learn/player";
 import { inProgress, shareOf } from "@/features/learn/progress";
 import { reportProgress, useProgress } from "@/features/learn/progress-store";
@@ -40,7 +40,7 @@ export function LessonView({
   // Where it stopped, as it was when the page opened (the offer on the cover doesn't move while it plays)
   const [resumeAt] = useState(() => (lesson.open && inProgress(serverProgress[lesson.slug]) ? Math.floor(serverProgress[lesson.slug].position) : null));
   const [time, setTime] = useState<number | null>(null);
-  const c = categoryOf(lesson.section);
+  const c = lesson.category;
   const signedIn = audience !== "guest";
 
   const index = section.findIndex((l) => l.slug === lesson.slug);
@@ -54,36 +54,16 @@ export function LessonView({
   };
 
   return (
-    <div className="lesson-grid mt-6">
-      {/* The player, or what opens it */}
-      <div className="lesson-area-stage arrive min-w-0 [--i:2]">
-        {playable && lesson.video ? (
-          <LessonPlayer
-            ref={playerRef}
-            title={lesson.title}
-            video={lesson.video}
-            chapters={lesson.chapters}
-            cover={<LessonCover slug={lesson.slug} section={lesson.section} poster={lesson.poster} size="stage" />}
-            fallbackDuration={lesson.video.length ?? lesson.duration}
-            resumeAt={resumeAt}
-            next={next ? { href: lessonHref(next.slug), title: next.title, open: next.open } : null}
-            onReport={(r) => reportProgress(lesson.slug, mine, r)}
-            onTime={setTime}
-          />
-        ) : (
-          <Stage lesson={lesson} audience={audience} />
-        )}
-      </div>
-
-      {/* Title, facts, what to do */}
-      <header className="lesson-area-head arrive min-w-0 px-1 [--i:3]">
+    <div className="lesson-grid mt-5">
+      {/* Above the player: the section, the badges, the title and what the lesson is about */}
+      <header className="lesson-area-head arrive min-w-0 px-1 [--i:2]">
         <div className="flex flex-wrap items-center gap-1.5">
           <Link
             href={learnSectionHref(lesson.section)}
             className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] py-1 pr-3 pl-2 text-xs font-semibold text-fg/85 transition hover:border-white/20 hover:text-fg"
           >
             <span style={{ color: `rgb(${c.tint})` }}>
-              <SectionGlyph section={lesson.section} size={13} />
+              <SectionGlyph icon={c.icon} size={13} />
             </span>
             {c.title}
           </Link>
@@ -99,10 +79,46 @@ export function LessonView({
             </span>
           )}
         </div>
-        <h1 className="mt-4 font-display text-[1.7rem] leading-[1.12] font-semibold tracking-tight text-balance sm:text-[2.2rem]">{lesson.title}</h1>
-        <p className="mt-2.5 max-w-3xl text-[15px] leading-relaxed text-muted">{lesson.summary}</p>
+        <h1 className="mt-3.5 font-display text-[1.7rem] leading-[1.12] font-semibold tracking-tight text-balance sm:text-[2.2rem]">{lesson.title}</h1>
+        <p className="mt-2 max-w-3xl text-[15px] leading-relaxed text-muted">{lesson.summary}</p>
+      </header>
 
-        <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-3 text-[13px] text-fg/75">
+      {/* The player, or what opens it */}
+      <div className="lesson-area-stage arrive min-w-0 [--i:3]">
+        {playable && lesson.video?.source === "kinescope" ? (
+          <KinescopePlayer
+            ref={playerRef}
+            title={lesson.title}
+            video={lesson.video}
+            chapters={lesson.chapters}
+            cover={<LessonCover slug={lesson.slug} category={lesson.category} poster={lesson.poster} size="stage" />}
+            fallbackDuration={lesson.duration}
+            resumeAt={resumeAt}
+            next={next ? { href: lessonHref(next.slug), title: next.title, open: next.open } : null}
+            onReport={(r) => reportProgress(lesson.slug, mine, r)}
+            onTime={setTime}
+          />
+        ) : playable && lesson.video?.source === "file" ? (
+          <LessonPlayer
+            ref={playerRef}
+            title={lesson.title}
+            video={lesson.video}
+            chapters={lesson.chapters}
+            cover={<LessonCover slug={lesson.slug} category={lesson.category} poster={lesson.poster} size="stage" />}
+            fallbackDuration={lesson.video.length ?? lesson.duration}
+            resumeAt={resumeAt}
+            next={next ? { href: lessonHref(next.slug), title: next.title, open: next.open } : null}
+            onReport={(r) => reportProgress(lesson.slug, mine, r)}
+            onTime={setTime}
+          />
+        ) : (
+          <Stage lesson={lesson} audience={audience} />
+        )}
+      </div>
+
+      {/* Under the player: the lesson's facts, and what to do with it */}
+      <div className="lesson-area-meta arrive flex min-w-0 flex-wrap items-center justify-between gap-x-5 gap-y-3 px-1 [--i:4]">
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-[13px] text-fg/75">
           <span className="inline-flex items-center gap-1.5">
             <Clock3 size={15} aria-hidden className="text-dim" /> {minutes(lesson.duration)}
           </span>
@@ -116,7 +132,7 @@ export function LessonView({
           </span>
         </div>
 
-        <div className="mt-6 flex flex-wrap gap-2.5">
+        <div className="flex flex-wrap gap-2.5">
           {signedIn && lesson.open && (
             <button
               type="button"
@@ -132,7 +148,7 @@ export function LessonView({
             <span className="hidden sm:inline">Спросить ассистента</span>
           </OpenChatButton>
         </div>
-      </header>
+      </div>
 
       {/* Chapters: beside the player on desktop, following the video */}
       <section aria-labelledby="lesson-chapters" className="lesson-area-chapters arrive min-w-0 [--i:3]">
@@ -223,7 +239,7 @@ export function LessonView({
                         <span className="block truncate text-[14px] font-semibold text-fg">{m.name}</span>
                         <span className="mt-0.5 block truncate text-[12px] text-dim">{m.note}</span>
                       </span>
-                      {signedIn && !m.open && <Lock size={13} aria-label="в «Ресурсах» откроется с IDX LITE" className="shrink-0 text-dim" />}
+                      {signedIn && !m.open && <Lock size={13} aria-label="в «Ресурсах» откроется с IDX BASE" className="shrink-0 text-dim" />}
                       <ArrowUpRight size={16} aria-hidden className="shrink-0 text-dim transition group-hover/m:translate-x-0.5 group-hover/m:-translate-y-0.5 group-hover/m:text-fg/80" />
                     </Link>
                   </li>
@@ -281,7 +297,7 @@ function SectionRow({ lesson, number, current, share, watched }: { lesson: Lesso
   const body = (
     <>
       <span className="relative block aspect-video w-24 shrink-0 overflow-hidden rounded-[0.8rem] border border-white/6">
-        <LessonCover slug={lesson.slug} section={lesson.section} poster={lesson.poster} size="thumb" />
+        <LessonCover slug={lesson.slug} category={lesson.category} poster={lesson.poster} size="thumb" />
         <ProgressLine share={share} />
         {current && (
           <span className="absolute inset-0 z-[2] flex items-center justify-center bg-ink-950/40" aria-hidden>
@@ -295,7 +311,7 @@ function SectionRow({ lesson, number, current, share, watched }: { lesson: Lesso
       </span>
       <span className="min-w-0 flex-1">
         <span className={cn("line-clamp-2 text-[13px] leading-snug", current ? "font-semibold text-fg" : lesson.open ? "text-fg/85" : "text-fg/60")}>{lesson.title}</span>
-        <span className="mt-1 flex items-center gap-1.5 font-mono text-[10.5px] text-dim tabular-nums">
+        <span className="mt-1 flex items-center gap-1.5 font-mono text-[11.5px] text-dim tabular-nums">
           <span>{String(number).padStart(2, "0")}</span>
           <span aria-hidden>·</span>
           <span>{formatClock(lesson.duration)}</span>
@@ -319,13 +335,13 @@ function SectionRow({ lesson, number, current, share, watched }: { lesson: Lesso
   );
 }
 
-/** Instead of the player: what opens the lesson (sign in / PRO), or that its video is on the way. */
+/** Instead of the player: what opens the lesson (sign in / BASE), or that its video is on the way. */
 function Stage({ lesson, audience }: { lesson: LessonPage; audience: Audience }) {
   const soon = lesson.open && !lesson.video;
   return (
     <div className="glass overflow-hidden rounded-[1.6rem] p-1.5 sm:p-2">
       <div className="relative aspect-video overflow-hidden rounded-[1.15rem] bg-black">
-        <LessonCover slug={lesson.slug} section={lesson.section} poster={lesson.poster} size="stage" />
+        <LessonCover slug={lesson.slug} category={lesson.category} poster={lesson.poster} size="stage" />
         <div className="absolute inset-0 z-[3] flex flex-col items-center justify-center bg-ink-950/60 p-5 text-center backdrop-blur-[6px] sm:p-8">
           <span aria-hidden className="inline-flex size-12 items-center justify-center rounded-2xl border border-white/12 bg-white/[0.06] text-accent-soft sm:size-14">
             {soon ? <Hourglass size={22} /> : audience === "guest" && lesson.intro ? <UserRoundPlus size={22} /> : <Lock size={22} />}
@@ -340,28 +356,26 @@ function Stage({ lesson, audience }: { lesson: LessonPage; audience: Audience })
               <p className="mt-4 font-display text-lg font-semibold text-balance sm:text-2xl">{lesson.intro ? "Бесплатно — нужен только аккаунт" : "Войди, чтобы смотреть"}</p>
               <p className="mt-2 max-w-md text-[13.5px] leading-relaxed text-muted sm:text-[14.5px]">
                 {lesson.intro
-                  ? "Вводные разборы открыты всем, у кого есть аккаунт. Регистрация — минута."
-                  : "Этот разбор — в подписке IDX PRO. Вводные разборы открыты бесплатно с аккаунтом."}
+                  ? "Вводные разборы открыты всем, у кого есть аккаунт. Вход в один клик, аккаунт бесплатный."
+                  : "Этот разбор — в IDX BASE. Вводные разборы открыты бесплатно с аккаунтом."}
               </p>
-              <div className="mt-5 flex flex-wrap justify-center gap-2.5">
-                {/* Both come back to this lesson once signed in */}
-                <Link href={registerHrefTo(lessonHref(lesson.slug))} className="btn btn-primary btn-md">
-                  Создать аккаунт
+              <div className="mt-5 flex flex-col items-center gap-2.5">
+                {/* Comes back to this lesson once signed in */}
+                <Link href={loginHref(lessonHref(lesson.slug))} className="btn btn-primary btn-md">
+                  Войти <ArrowRight size={16} />
                 </Link>
-                <Link href={loginHref(lessonHref(lesson.slug))} className="btn btn-glass btn-md">
-                  Войти
-                </Link>
+                <p className="text-[12.5px] text-dim">Через Telegram, Google или Яндекс — аккаунт создастся сам</p>
               </div>
             </>
           ) : (
             <>
-              <p className="mt-4 font-display text-lg font-semibold sm:text-2xl">Разбор входит в IDX PRO</p>
+              <p className="mt-4 font-display text-lg font-semibold sm:text-2xl">Разбор входит в IDX BASE</p>
               <p className="mt-2 max-w-md text-[13.5px] leading-relaxed text-muted sm:text-[14.5px]">
-                В подписке — все туториалы и новые уроки, весь раздел «Ресурсы» и ИИ-ассистент.
+                В IDX BASE — все туториалы и новые разборы, весь раздел «Ресурсы» и ИИ-ассистент. Разовый платёж, навсегда.
               </p>
               <div className="mt-5 flex flex-wrap justify-center gap-2.5">
                 <Link href={routes.pricing} className="btn btn-primary btn-md">
-                  Открыть PRO <ArrowRight size={16} />
+                  Открыть BASE <ArrowRight size={16} />
                 </Link>
                 <Link href={routes.learn} className="btn btn-glass btn-md">
                   Бесплатные разборы

@@ -43,7 +43,7 @@ function haystack(item: CatalogItem): string {
 }
 
 /** Does the item match the search? With a module, also its contents (`hint` names the one found). */
-export function search(item: CatalogItem, q: string): { match: boolean; hint?: string } {
+function search(item: CatalogItem, q: string): { match: boolean; hint?: string } {
   const ws = words(q);
   if (!ws.length) return { match: true };
   const own = haystack(item);

@@ -1,0 +1,8 @@
+[Unit]
+Description=IDELUXE STUDIO: database backup
+
+[Service]
+Type=oneshot
+User=ideluxe
+Group=ideluxe
+ExecStart=/usr/local/sbin/ideluxe-backup

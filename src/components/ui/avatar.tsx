@@ -1,6 +1,13 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
 
-/** Avatar with gradient-initials fallback. Plain <img> keeps remote avatars (Google/Telegram) simple. */
+/**
+ * Avatar with gradient-initials fallback. Plain <img> keeps remote avatars (Google/Telegram/Yandex)
+ * simple. If the picture doesn't load (gone, blocked), it's dropped and the initials stay, instead
+ * of the browser's broken-image mark over them.
+ */
 export function Avatar({
   name,
   src,
@@ -12,6 +19,13 @@ export function Avatar({
   size?: number;
   className?: string;
 }) {
+  const [failed, setFailed] = useState<string | null>(null);
+  const imgRef = useRef<HTMLImageElement>(null);
+  // A picture that failed before the page came alive fired its error with nobody listening
+  useEffect(() => {
+    const img = imgRef.current;
+    if (img && src && img.complete && img.naturalWidth === 0) setFailed(src);
+  }, [src]);
   const initials =
     name
       .split(/\s+/)
@@ -19,7 +33,6 @@ export function Avatar({
       .slice(0, 2)
       .map((p) => p[0]?.toUpperCase())
       .join("") || "ID";
-
   return (
     <span
       className={cn(
@@ -31,9 +44,9 @@ export function Avatar({
       aria-hidden
     >
       {initials}
-      {src && (
+      {src && failed !== src && (
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={src} alt="" className="absolute inset-0 size-full object-cover" referrerPolicy="no-referrer" />
+        <img ref={imgRef} src={src} alt="" onError={() => setFailed(src)} className="absolute inset-0 size-full object-cover" referrerPolicy="no-referrer" />
       )}
     </span>
   );

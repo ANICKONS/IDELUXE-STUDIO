@@ -1,4 +1,3 @@
-export { NEW_YEAR } from "@/features/new-year/config";
 export {
   NewYearGarland,
   NewYearLogoSnow,

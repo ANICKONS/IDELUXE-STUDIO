@@ -5,6 +5,7 @@ import { createPlanetTrees } from "@/features/new-year/planet-trees";
 import { createSnow } from "@/features/new-year/snow";
 import { readBackdropFrame, subscribeBackdropFrame, type BackdropFrame } from "@/lib/backdrop-frame";
 import { readBootPhase, subscribeBoot } from "@/lib/boot";
+import { readQuality } from "@/lib/quality";
 
 /**
  * Snowfall over the planet and the fir trees standing on it (planet-trees.ts): one canvas inside
@@ -12,7 +13,8 @@ import { readBootPhase, subscribeBoot } from "@/lib/boot";
  * No loop of its own: it draws on the backdrop's frames
  * (lib/backdrop-frame.ts), so it follows its pacing, stops with it (reel player open), gets a
  * single still frame with reduced motion and moves with its scroll drift and camera.
- * Shows up once the preloader opens, easing in as the camera comes down.
+ * Shows up once the preloader opens, easing in as the camera comes down. Off on the lowest render
+ * level (lib/quality.ts): a full-screen canvas redrawn every frame is too much for such devices.
  */
 export function Snowfall() {
   const ref = useRef<HTMLCanvasElement>(null);
@@ -28,6 +30,7 @@ export function Snowfall() {
     let h = 0;
     let dpr = 0;
     let shown = false;
+    let off = false;
 
     const onBoot = () => {
       if (shown || readBootPhase() === "loading") return;
@@ -36,6 +39,15 @@ export function Snowfall() {
     };
 
     const draw = (f: BackdropFrame) => {
+      if (readQuality() === "low") {
+        if (!off) {
+          off = true;
+          canvas.width = canvas.height = 1;
+          w = h = dpr = 0;
+        }
+        return;
+      }
+      off = false;
       if (f.width !== w || f.height !== h || f.dpr !== dpr) {
         w = f.width;
         h = f.height;

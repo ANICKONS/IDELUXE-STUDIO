@@ -41,7 +41,7 @@ const suggestions = [
 const uid = () => Math.random().toString(36).slice(2, 10);
 
 /**
- * The AI assistant: a launcher in the corner and a panel that grows out of it. Part of IDX PRO:
+ * The AI assistant: a launcher in the corner and a panel that grows out of it. Part of IDX BASE:
  * without it (or without an account) the panel shows what the assistant does and how to open it;
  * the server checks the same on every message (/api/chat → 401 / 403).
  */
@@ -307,7 +307,7 @@ export function ChatWidget() {
                 </button>
               )}
             </div>
-            <p className="mt-2 px-1 text-[10.5px] text-dim">ИИ может ошибаться. Не отправляй пароли и личные данные.</p>
+            <p className="mt-2 px-1 text-[11.5px] text-dim">ИИ может ошибаться. Не отправляй пароли и личные данные.</p>
           </form>
           </>
           )}
@@ -352,15 +352,15 @@ function LockedPanel({ reason }: { reason: "auth" | "plan" }) {
       >
         <Lock size={22} />
       </span>
-      <p className="kicker mt-5">В подписке IDX PRO</p>
+      <p className="kicker mt-5">В IDX BASE</p>
       <h2 className="mt-2 font-display text-xl font-semibold text-balance">Ассистент по монтажу 24/7</h2>
       <p className="mt-3 text-sm leading-relaxed text-muted">
         Подскажет эффект, настройки экспорта и горячие клавиши, разберёт ошибку рендера в After Effects, Premiere Pro и Vegas Pro.
-        Открывается с IDX PRO или IDX FULL.
+        Открывается с IDX BASE или IDX FULL.
       </p>
       <div className="mt-7 flex w-full flex-col gap-2.5">
         <Link href={routes.pricing} className="btn btn-primary btn-md w-full">
-          {reason === "auth" ? "Смотреть тарифы" : "Открыть IDX PRO"} <ArrowRight size={16} />
+          {reason === "auth" ? "Смотреть тарифы" : "Открыть IDX BASE"} <ArrowRight size={16} />
         </Link>
         {reason === "auth" ? (
           <Link href={routes.login} className="btn btn-glass btn-md w-full">

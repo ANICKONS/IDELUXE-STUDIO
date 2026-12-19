@@ -31,8 +31,9 @@ export function Backdrop({ snow = 0, children }: { snow?: number; children?: Rea
       {/* Vignette: the edges of space fall into darkness */}
       <div className="absolute inset-0 bg-[radial-gradient(ellipse_75%_70%_at_50%_55%,transparent_55%,rgb(2_2_3/0.7)_100%)]" />
 
-      {/* Film grain */}
-      <div className="absolute inset-0 opacity-[0.07] mix-blend-overlay" style={{ backgroundImage: noise }} />
+      {/* Film grain (blended into the whole backdrop: an extra full-screen pass every frame, so only
+          on the high render level, styles/components.css → «Quality») */}
+      <div data-grain className="absolute inset-0 opacity-[0.07] mix-blend-overlay" style={{ backgroundImage: noise }} />
     </div>
   );
 }

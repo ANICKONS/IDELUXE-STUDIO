@@ -30,9 +30,79 @@
   :root {
     /* Floating header (bottom edge ≈ 72 px) + 16 px: where a block's content lands after a menu jump */
     --nav-space: 5.5rem;
-    /* Gap between landing blocks (.section). More than --nav-space, so after a jump nothing of
-       the previous block peeks out above the header. */
+    /* Gap between landing blocks (.section), the same between every two of them. More than
+       --nav-space, so after a jump nothing of the previous block peeks out above the header. */
     --section-gap: 8rem;
+  }
+
+  /* Desktop landing blocks below the first screen (.section, components.css): each takes a screen
+     under the header, never closer than --section-pad to its neighbours. Their content is drawn
+     for 1440×900 and on bigger screens scaled up as a whole (--landing-zoom) by the smaller of the
+     width and height ratios, so a block grows with the screen but never outgrows it: steps of
+     0.05 up to 1.6 (e.g. 1920×1080 → 1.2, 2560×1300 → 1.4). */
+  :root {
+    --section-pad: 3rem;
+    --landing-zoom: 1;
+  }
+  @media (min-width: 1512px) and (min-height: 945px) {
+    :root {
+      --landing-zoom: 1.05;
+    }
+  }
+  @media (min-width: 1584px) and (min-height: 990px) {
+    :root {
+      --landing-zoom: 1.1;
+    }
+  }
+  @media (min-width: 1656px) and (min-height: 1035px) {
+    :root {
+      --landing-zoom: 1.15;
+    }
+  }
+  @media (min-width: 1728px) and (min-height: 1080px) {
+    :root {
+      --landing-zoom: 1.2;
+    }
+  }
+  @media (min-width: 1800px) and (min-height: 1125px) {
+    :root {
+      --landing-zoom: 1.25;
+    }
+  }
+  @media (min-width: 1872px) and (min-height: 1170px) {
+    :root {
+      --landing-zoom: 1.3;
+    }
+  }
+  @media (min-width: 1944px) and (min-height: 1215px) {
+    :root {
+      --landing-zoom: 1.35;
+    }
+  }
+  @media (min-width: 2016px) and (min-height: 1260px) {
+    :root {
+      --landing-zoom: 1.4;
+    }
+  }
+  @media (min-width: 2088px) and (min-height: 1305px) {
+    :root {
+      --landing-zoom: 1.45;
+    }
+  }
+  @media (min-width: 2160px) and (min-height: 1350px) {
+    :root {
+      --landing-zoom: 1.5;
+    }
+  }
+  @media (min-width: 2232px) and (min-height: 1395px) {
+    :root {
+      --landing-zoom: 1.55;
+    }
+  }
+  @media (min-width: 2304px) and (min-height: 1440px) {
+    :root {
+      --landing-zoom: 1.6;
+    }
   }
 
   section[id] {

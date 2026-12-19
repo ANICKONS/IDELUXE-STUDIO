@@ -1,27 +1,14 @@
 "use client";
 
-import Link from "next/link";
+import "@/features/learn/player.css";
 import { useCallback, useEffect, useImperativeHandle, useRef, useState } from "react";
-import {
-  ArrowRight,
-  Check,
-  Gauge,
-  LoaderCircle,
-  Lock,
-  Maximize,
-  Minimize,
-  Pause,
-  PictureInPicture2,
-  Play,
-  RotateCcw,
-  Undo2,
-  Redo2,
-  Volume2,
-  VolumeX,
-} from "lucide-react";
+import { Check, Gauge, LoaderCircle, Maximize, Minimize, Pause, PictureInPicture2, Play, Undo2, Redo2, Volume2, VolumeX } from "lucide-react";
+import { EndScreen, StartCover, type NextLesson } from "@/features/learn/player-overlays";
 import { RATES, usePipSupport, useRate, useScreenPx, type Rate } from "@/features/learn/player-prefs";
-import type { Chapter, LessonVideo } from "@/features/learn/types";
+import type { Chapter, FileVideo } from "@/features/learn/types";
+import { useReportOnLeave } from "@/features/learn/use-report-on-leave";
 import { formatClock } from "@/lib/format";
+import { watchVideoFrames } from "@/lib/video-frames";
 import { cn } from "@/lib/utils";
 
 /** How often the position is saved while playing, s of video. */
@@ -65,10 +52,13 @@ export function LessonPlayer({
   next,
   onReport,
   onTime,
+  variant = "lesson",
+  endTitle,
+  onVideo,
 }: {
   ref?: React.Ref<PlayerHandle>;
   title: string;
-  video: LessonVideo;
+  video: FileVideo;
   chapters: Chapter[];
   /** Lies over the video until it's played. */
   cover: React.ReactNode;
@@ -76,11 +66,22 @@ export function LessonPlayer({
   fallbackDuration: number;
   /** Where the account stopped, s; null — start from the beginning. */
   resumeAt: number | null;
-  next?: { href: string; title: string; open: boolean } | null;
-  onReport: (report: { position: number; duration: number }) => void;
+  next?: NextLesson | null;
+  onReport?: (report: { position: number; duration: number }) => void;
   /** About once a second while the time moves (the chapters list follows it). */
   onTime?: (t: number) => void;
+  /**
+   * `embed`: inside another frame (the landing's editor window) — no glass of its own and no light
+   * around it, and the keys work only while the focus is inside the player (the page keeps Space
+   * and the arrows for scrolling).
+   */
+  variant?: "lesson" | "embed";
+  /** The end screen's line («Разбор просмотрен» by default). */
+  endTitle?: string;
+  /** The <video> element, for those who follow it (the editor window's panels). */
+  onVideo?: (el: HTMLVideoElement | null) => void;
 }) {
+  const embed = variant === "embed";
   const screenPx = useScreenPx();
   const pip = usePipSupport();
   const [rate, setRate] = useRate();
@@ -101,6 +102,10 @@ export function LessonPlayer({
   const ambientRef = useRef<HTMLCanvasElement>(null);
   const rangeRef = useRef<HTMLInputElement>(null);
   const timeRef = useRef<HTMLSpanElement>(null);
+  /** The timeline's played and buffered parts and the playhead: moved straight from the video's frames. */
+  const fillRef = useRef<HTMLDivElement>(null);
+  const bufferRef = useRef<HTMLDivElement>(null);
+  const headRef = useRef<HTMLDivElement>(null);
   const timelineRef = useRef<HTMLDivElement>(null);
   const tipRef = useRef<HTMLSpanElement>(null);
   const tipTimeRef = useRef<HTMLSpanElement>(null);
@@ -122,6 +127,14 @@ export function LessonPlayer({
   useEffect(() => {
     callbacks.current = { onReport, onTime };
   });
+
+  // The element for whoever follows the picture (mounted once, like the player)
+  const onVideoRef = useRef(onVideo);
+  useEffect(() => {
+    const notify = onVideoRef.current;
+    notify?.(videoRef.current);
+    return () => notify?.(null);
+  }, []);
 
   // The rendition by screen width (highest quality first); a pick by hand wins. No source on the
   // server: the browser chooses after hydration, so it never loads a file only to switch it.
@@ -148,7 +161,7 @@ export function LessonPlayer({
     if (!force && Math.abs(known.t - lastReportRef.current) < 0.5) return;
     if (force && known.t === lastReportRef.current) return;
     lastReportRef.current = known.t;
-    callbacks.current.onReport({ position: known.t, duration: known.d });
+    callbacks.current.onReport?.({ position: known.t, duration: known.d });
   }, []);
 
   const begin = useCallback((t: number) => {
@@ -260,31 +273,52 @@ export function LessonPlayer({
     v.playbackRate = rate;
   }, [rate, src]);
 
-  // Playhead, time and the ambient light: one rAF loop, no React renders
+  /*
+   * Playhead, time and the ambient light, without React renders. While the video plays: once per
+   * video frame it presents (requestVideoFrameCallback — 24–60 a second, not the display's 144), or
+   * a 30 fps loop where that's missing. Paused: once per jump. Each write only when its value
+   * changed, and straight on the two elements that move (a custom property on the player restyled
+   * its whole subtree): a paused lesson page used to restyle and relayout the player on every
+   * display refresh.
+   */
   useEffect(() => {
-    let raf = 0;
-    let tick = 0;
-    const loop = () => {
-      const v = videoRef.current;
-      const root = rootRef.current;
-      if (v && root && v.duration) {
-        const t = v.currentTime;
-        root.style.setProperty("--p", String(t / v.duration));
-        if (rangeRef.current && !scrubbingRef.current) rangeRef.current.value = String(t);
-        if (timeRef.current) timeRef.current.textContent = formatClock(Math.floor(t));
-        const canvas = ambientRef.current;
-        if (canvas && !v.paused && v.readyState >= 2 && ++tick % 6 === 0) {
-          try {
-            canvas.getContext("2d")?.drawImage(v, 0, 0, canvas.width, canvas.height);
-          } catch {
-            // A video from another origin without CORS: no ambient light, the rest works
-          }
+    const v = videoRef.current;
+    if (!v) return;
+    let shownP = -1;
+    let shownSecond = -1;
+    let lastLight = 0;
+
+    const paint = () => {
+      if (!v.duration || !Number.isFinite(v.duration)) return;
+      const t = v.currentTime;
+      const p = Math.min(1, t / v.duration);
+      // A tenth of a pixel on a 1000 px timeline is still no change
+      if (Math.abs(p - shownP) > 1e-4) {
+        shownP = p;
+        const pct = `${(p * 100).toFixed(3)}%`;
+        if (fillRef.current) fillRef.current.style.width = pct;
+        if (headRef.current) headRef.current.style.left = pct;
+      }
+      if (rangeRef.current && !scrubbingRef.current) rangeRef.current.value = String(t);
+      const s = Math.floor(t);
+      if (s !== shownSecond && timeRef.current) {
+        shownSecond = s;
+        timeRef.current.textContent = formatClock(s);
+      }
+      // The light changes slowly: 8 times a second is plenty for a 40 px picture
+      const canvas = ambientRef.current;
+      const now = performance.now();
+      if (canvas && !v.paused && v.readyState >= 2 && now - lastLight > 125) {
+        lastLight = now;
+        try {
+          canvas.getContext("2d")?.drawImage(v, 0, 0, canvas.width, canvas.height);
+        } catch {
+          // A video from another origin without CORS: no ambient light, the rest works
         }
       }
-      raf = requestAnimationFrame(loop);
     };
-    raf = requestAnimationFrame(loop);
-    return () => cancelAnimationFrame(raf);
+
+    return watchVideoFrames(v, paint);
   }, []);
 
   useEffect(() => {
@@ -293,21 +327,16 @@ export function LessonPlayer({
     return () => document.removeEventListener("fullscreenchange", onChange);
   }, []);
 
-  // Leaving: the position is saved when the tab is hidden, the page closes or the lesson changes
-  useEffect(() => {
-    const onHide = () => {
-      if (document.visibilityState === "hidden") report(true);
-    };
-    const onPageHide = () => report(true);
-    document.addEventListener("visibilitychange", onHide);
-    window.addEventListener("pagehide", onPageHide);
-    return () => {
-      document.removeEventListener("visibilitychange", onHide);
-      window.removeEventListener("pagehide", onPageHide);
+  // Leaving: the position is saved when the tab is hidden or the page closes, and when the lesson
+  // changes (a pending seek report goes out at once)
+  useReportOnLeave(report);
+  useEffect(
+    () => () => {
       window.clearTimeout(seekTimerRef.current);
       report(true);
-    };
-  }, [report]);
+    },
+    [report],
+  );
 
   // The rate menu closes on a click elsewhere and on Escape
   useEffect(() => {
@@ -340,6 +369,7 @@ export function LessonPlayer({
       // Menus and option groups use the arrows themselves
       if (el?.closest('[role="menu"], [role="radiogroup"], [role="tablist"]')) return;
       const inside = Boolean(el && rootRef.current?.contains(el));
+      if (embed && !inside) return;
       const onControl = Boolean(el?.closest("button, a"));
       const v = videoRef.current;
       let handled = true;
@@ -388,7 +418,7 @@ export function LessonPlayer({
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [togglePlay, seekBy, nudgeVolume, toggleMute, toggleFullscreen, stepRate]);
+  }, [embed, togglePlay, seekBy, nudgeVolume, toggleMute, toggleFullscreen, stepRate]);
 
   /* ── Timeline hover: the time and the chapter under the pointer ── */
   const onTimelineMove = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -409,7 +439,7 @@ export function LessonPlayer({
   return (
     <div className="relative isolate">
       {/* The video's own light spilling around the player */}
-      {!fullscreen && (
+      {!fullscreen && !embed && (
         <canvas
           ref={ambientRef}
           width={40}
@@ -425,12 +455,12 @@ export function LessonPlayer({
       <div
         ref={rootRef}
         className={cn(
-          "glass overflow-hidden rounded-[1.6rem] p-1.5 sm:p-2",
+          embed ? "overflow-hidden rounded-lg" : "glass overflow-hidden rounded-[1.6rem] p-1.5 sm:p-2",
           fullscreen && "flex size-full flex-col rounded-none border-0 bg-black p-3 sm:p-4",
         )}
       >
         <div
-          className={cn("relative overflow-hidden bg-black", fullscreen ? "min-h-0 flex-1" : "rounded-[1.15rem]")}
+          className={cn("relative overflow-hidden bg-black", fullscreen ? "min-h-0 flex-1" : embed ? "rounded-lg" : "rounded-[1.15rem]")}
           style={fullscreen ? undefined : { aspectRatio: String(video.aspect) }}
         >
           <video
@@ -496,14 +526,14 @@ export function LessonPlayer({
             onProgress={(e) => {
               const v = e.currentTarget;
               const b = v.buffered;
-              if (v.duration && b.length) rootRef.current?.style.setProperty("--b", String(b.end(b.length - 1) / v.duration));
+              if (v.duration && b.length && bufferRef.current) bufferRef.current.style.width = `${((b.end(b.length - 1) / v.duration) * 100).toFixed(2)}%`;
             }}
             className={cn("size-full cursor-pointer", fullscreen ? "object-contain" : "object-cover")}
           />
 
           {video.demo && (
             <span className="pointer-events-none absolute top-3 left-3 z-[5] rounded-full border border-white/14 bg-ink-950/65 px-2.5 py-1 text-xs font-semibold text-fg/85 backdrop-blur-md">
-              Демо-ролик вместо урока
+              Демо-ролик вместо разбора
             </span>
           )}
 
@@ -527,72 +557,15 @@ export function LessonPlayer({
           )}
 
           {/* Before the first play: the cover, «Смотреть» or «Продолжить с…» */}
-          {!started && (
-            <div className="absolute inset-0 z-[4]">
-              {cover}
-              <div className="absolute inset-0 z-[3] flex flex-col items-center justify-center gap-3 bg-gradient-to-t from-ink-950/70 via-ink-950/20 to-transparent p-4 text-center sm:gap-4 sm:p-5">
-                {resumeAt !== null ? (
-                  <>
-                    <p className="text-[13px] text-fg/85 sm:text-[14px]">
-                      Ты остановился на <span className="font-mono text-accent-soft tabular-nums">{formatClock(resumeAt)}</span>
-                    </p>
-                    <div className="flex flex-wrap justify-center gap-2">
-                      <button type="button" onClick={() => begin(resumeAt)} className="btn btn-primary btn-sm">
-                        <Play size={15} fill="currentColor" /> Продолжить
-                      </button>
-                      <button type="button" onClick={() => begin(0)} className="btn btn-glass btn-sm">
-                        <RotateCcw size={14} /> Сначала
-                      </button>
-                    </div>
-                  </>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => begin(0)}
-                    aria-label={`Смотреть: ${title}`}
-                    className="group/play relative inline-flex size-20 items-center justify-center rounded-full border border-white/25 bg-ink-950/45 text-fg shadow-[0_18px_50px_-12px_rgb(0_0_0/0.9)] backdrop-blur-md transition duration-500 hover:scale-105 hover:border-white/40 sm:size-24"
-                  >
-                    <span aria-hidden className="absolute inset-0 animate-ping-soft rounded-full border border-accent-soft/40" />
-                    <Play size={30} className="translate-x-0.5" fill="currentColor" />
-                  </button>
-                )}
-              </div>
-            </div>
-          )}
+          {!started && <StartCover cover={cover} title={title} resumeAt={resumeAt} onStart={begin} />}
 
           {/* The end: seen, what's next */}
-          {ended && (
-            <div className="absolute inset-0 z-[4] flex animate-fade-in flex-col items-center justify-center gap-5 bg-ink-950/75 p-6 text-center backdrop-blur-sm">
-              <span className="inline-flex items-center gap-2 rounded-full border border-accent/35 bg-accent/12 px-3 py-1 text-[13px] font-semibold text-accent-soft">
-                <Check size={15} strokeWidth={2.5} aria-hidden /> Разбор просмотрен
-              </span>
-              {next && (
-                <Link href={next.href} className="group/next max-w-md">
-                  <span className="label inline-flex items-center gap-1.5">
-                    Следующий в разделе
-                    {!next.open && (
-                      <>
-                        <span aria-hidden>·</span>
-                        <Lock size={11} aria-hidden /> PRO
-                      </>
-                    )}
-                  </span>
-                  <span className="mt-2 block font-display text-lg font-semibold text-balance text-fg sm:text-2xl">
-                    {next.title}
-                    <ArrowRight size={20} aria-hidden className="ml-2 inline-block -translate-y-px align-middle transition-transform group-hover/next:translate-x-1" />
-                  </span>
-                </Link>
-              )}
-              <button type="button" onClick={() => begin(0)} className="btn btn-glass btn-sm">
-                <RotateCcw size={14} /> Ещё раз
-              </button>
-            </div>
-          )}
+          {ended && <EndScreen title={endTitle} next={next} onReplay={() => begin(0)} />}
 
         </div>
 
         {/* Transport */}
-        <div className={cn("px-2 pt-2.5 pb-1.5 sm:px-3", !started && "pointer-events-none opacity-60")} inert={!started}>
+        <div className={cn(embed ? "px-0.5 pt-2" : "px-2 pt-2.5 pb-1.5 sm:px-3", !started && "pointer-events-none opacity-60")} inert={!started}>
           <div
             ref={timelineRef}
             onPointerMove={onTimelineMove}
@@ -611,16 +584,16 @@ export function LessonPlayer({
               </span>
             ))}
             <div aria-hidden className="player-track absolute inset-x-0 top-1/2 mt-1 h-1.5 -translate-y-1/2 overflow-hidden rounded-full bg-white/10">
-              <div className="absolute inset-y-0 left-0 bg-white/15" style={{ width: "calc(var(--b, 0) * 100%)" }} />
-              <div className="absolute inset-y-0 left-0 rounded-full bg-gradient-to-r from-accent-strong/60 via-accent to-accent-soft" style={{ width: "calc(var(--p, 0) * 100%)" }} />
+              <div ref={bufferRef} className="absolute inset-y-0 left-0 w-0 bg-white/15" />
+              <div ref={fillRef} className="absolute inset-y-0 left-0 w-0 rounded-full bg-gradient-to-r from-accent-strong/60 via-accent to-accent-soft" />
               {markers.map((c) => (
                 <span key={c.at} className="absolute inset-y-0 w-[3px] -translate-x-1/2 bg-ink-950" style={{ left: `${(c.at / length) * 100}%` }} />
               ))}
             </div>
             <div
+              ref={headRef}
               aria-hidden
-              className="absolute top-0 bottom-0 w-px -translate-x-1/2 bg-accent-soft shadow-[0_0_8px_rgb(var(--rgb-accent)/0.8)]"
-              style={{ left: "calc(var(--p, 0) * 100%)" }}
+              className="absolute top-0 bottom-0 left-0 w-px -translate-x-1/2 bg-accent-soft shadow-[0_0_8px_rgb(var(--rgb-accent)/0.8)]"
             >
               <span className="absolute -top-0.5 left-1/2 h-2.5 w-3 -translate-x-1/2 rounded-b-[4px] bg-accent-soft" />
             </div>

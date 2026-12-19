@@ -92,19 +92,16 @@ function update() {
       continue;
     }
     const depth = Number(anchor.dataset.depth);
-    const base = Number(anchor.dataset.blur);
     const dir = Number(anchor.dataset.dir);
     const alpha = Number(anchor.dataset.alpha);
     const leaving = smooth(0.35, 1, -p);
     const entering = smooth(0.5, 1.05, p);
-    // Near objects outrun the page, far ones lag behind
+    // Near objects outrun the page, far ones lag behind. (The depth-of-field blur stays fixed, baked
+    // into the image: changing it on scroll, or blurring a parent of the bobbing layers, made the
+    // GPU re-blur every object on every frame)
     const shift = -p * PARALLAX * (depth - FOCUS);
-    // Focus breathes a little: sharpest mid-screen, softer while sliding under the header
-    const blur = Math.round((base + leaving * 6 + entering * 3) * 4) / 4;
     const turn = p * (8 + depth * 10) * dir;
     mover.style.transform = `translate3d(0, ${shift.toFixed(1)}px, 0) rotate(${turn.toFixed(2)}deg) scale(${(1 - leaving * 0.1).toFixed(3)})`;
-    const filter = blur > 0.3 ? `blur(${blur}px)` : "none";
-    if (mover.style.filter !== filter) mover.style.filter = filter;
     mover.style.opacity = (alpha * (1 - leaving) * (1 - entering * 0.7)).toFixed(3);
     centres.set(anchor, { shift });
   }
@@ -276,7 +273,6 @@ function DecorObject({
     <div
       ref={anchorRef}
       data-depth={item.depth}
-      data-blur={blur.toFixed(2)}
       data-dir={left ? -1 : 1}
       data-alpha={alpha.toFixed(3)}
       className={cn(
@@ -295,10 +291,7 @@ function DecorObject({
         } as React.CSSProperties
       }
     >
-      <div
-        className={blur > 0.3 ? "will-change-[transform,filter,opacity]" : "will-change-[transform,opacity]"}
-        style={{ filter: blur > 0.3 ? `blur(${blur.toFixed(1)}px)` : undefined, opacity: alpha }}
-      >
+      <div className="will-change-[transform,opacity]" style={{ opacity: alpha }}>
         {/* data-magnet: leans towards a nearby cursor (`translate`/`rotate`, set by magnetTick);
             decor-in: comes in one by one with the page (`transform`/`opacity`) */}
         <div data-magnet className="decor-in" style={{ "--i": i } as React.CSSProperties}>
@@ -335,7 +328,8 @@ function DecorObject({
               decoding="async"
               draggable={false}
               className="block h-auto w-full"
-              style={{ filter: grade }}
+              // Blur and grade on the image itself: drawn once, the layers above only move it
+              style={{ filter: [blur > 0.3 ? `blur(${blur.toFixed(1)}px)` : "", grade ?? ""].join(" ").trim() || undefined }}
             />
           </div>
         </div>

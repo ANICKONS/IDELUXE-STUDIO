@@ -19,6 +19,7 @@ export function Dropdown<T extends string>({
   highlight = false,
   align = "left",
   icon,
+  variant = "pill",
   className,
 }: {
   label: string;
@@ -29,6 +30,8 @@ export function Dropdown<T extends string>({
   align?: "left" | "right";
   /** Shown in the button instead of the picked option's icon (e.g. the order's arrows). */
   icon?: React.ReactNode;
+  /** "quiet": a text button without its pill, for a secondary row of controls. */
+  variant?: "pill" | "quiet";
   className?: string;
 }) {
   const [open, setOpen] = useState(false);
@@ -87,8 +90,10 @@ export function Dropdown<T extends string>({
         aria-label={`${label}: ${current.label}`}
         onClick={() => setOpen((v) => !v)}
         className={cn(
-          "inline-flex h-10 max-w-full items-center gap-2 rounded-full border px-3.5 text-[13px] font-semibold transition",
-          highlight ? "border-accent/35 bg-accent/10 text-accent-soft" : "border-white/9 bg-white/[0.035] text-fg/75 hover:border-white/16 hover:text-fg",
+          "inline-flex max-w-full items-center gap-2 rounded-full border font-semibold transition",
+          variant === "pill"
+            ? cn("h-10 px-3.5 text-[13px]", highlight ? "border-accent/35 bg-accent/10 text-accent-soft" : "border-white/9 bg-white/[0.035] text-fg/75 hover:border-white/16 hover:text-fg")
+            : cn("h-8 border-transparent px-2.5 text-[13px] hover:bg-white/[0.05]", highlight ? "text-accent-soft" : "text-fg/60 hover:text-fg", open && "bg-white/[0.05] text-fg"),
         )}
       >
         {icon ?? current.icon}

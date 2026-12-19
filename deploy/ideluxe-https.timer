@@ -1,0 +1,9 @@
+[Unit]
+Description=IDELUXE STUDIO: check for the HTTPS certificate every 15 minutes (off once HTTPS is on)
+
+[Timer]
+OnActiveSec=15min
+OnUnitActiveSec=15min
+
+[Install]
+WantedBy=timers.target

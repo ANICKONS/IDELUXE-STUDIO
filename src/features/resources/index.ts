@@ -4,4 +4,3 @@
  * catalog.server.ts, not through this barrel.
  */
 export { ResourcesCatalog } from "@/features/resources/catalog";
-export type { Catalog } from "@/features/resources/types";

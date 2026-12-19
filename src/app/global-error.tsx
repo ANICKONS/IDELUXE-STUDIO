@@ -9,7 +9,7 @@ export default function GlobalError({ reset }: { error: Error & { digest?: strin
     <html lang="ru">
       <body style={{ margin: 0, minHeight: "100vh", display: "grid", placeItems: "center", background: "#060709", color: "#f3f0ea", fontFamily: "system-ui, sans-serif" }}>
         <div style={{ textAlign: "center", padding: 24 }}>
-          <p style={{ letterSpacing: "0.2em", fontSize: 12, color: "#eddcbd" }}>IDELUXE STUDIO</p>
+          <p style={{ letterSpacing: "0.2em", fontSize: 12, color: "#eddcbd" }}>IDELUXE</p>
           <h1 style={{ fontSize: 28, margin: "16px 0 8px" }}>Сайт временно недоступен</h1>
           <p style={{ color: "#a8a49c" }}>Попробуй обновить страницу через минуту.</p>
           <button

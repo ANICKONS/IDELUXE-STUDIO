@@ -8,6 +8,7 @@ import { ParametricGeometry } from "three/addons/geometries/ParametricGeometry.j
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { mergeVertices } from "three/addons/utils/BufferGeometryUtils.js";
 import { newYearObjects } from "./new-year.js"; // seasonal objects (src/features/new-year)
+import { cardObjects } from "./cards.js"; // the IDX mark over the IDX FULL card (src/features/decor/card-art.tsx → CARD_ART)
 
 /** Square render size (supersampled) and the longest side of the saved image, px. */
 const RENDER = 1400;
@@ -60,8 +61,35 @@ function studio() {
   return s;
 }
 
+/**
+ * The cards' studio (cards.js): the objects lie behind frosted glass, so they need more light and
+ * colour than the floating decor — a big warm key in front, a cold ice-teal rim on the right, a deep
+ * red kicker on the left (the showreel's colours), gold strips above for crisp highlights.
+ */
+function cardStudio() {
+  const s = new THREE.Scene();
+  s.add(new THREE.Mesh(new THREE.SphereGeometry(40, 32, 16), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.006, 0.006, 0.008), side: THREE.BackSide })));
+  const panel = (w, h, color, power, x, y, z) => {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(power), side: THREE.DoubleSide }));
+    m.position.set(x, y, z);
+    m.lookAt(0, 0, 0);
+    s.add(m);
+  };
+  panel(9, 5, "#fff1dc", 4.2, -4, 5, 10); // warm key, front top-left
+  panel(3, 3, "#ffffff", 6, 3, 2, 10); // glint softbox, front right
+  panel(3, 10, "#7fe3f0", 6.5, 11, 1, -1); // ice-teal rim, right
+  panel(3, 9, "#ff3b4f", 5.5, -11, -1, -2); // deep red kicker, left
+  panel(12, 1.2, "#f2d39c", 7, 0, 10, 2); // gold strip above
+  panel(10, 4, "#20304c", 2, 0, -9, 4); // cool bounce below
+  panel(16, 7, "#e8d2a8", 1.15, 1, -1, 15); // soft front fill behind the camera: the metals' faces catch it (gold reads as gold)
+  panel(8, 9, "#f0d9ae", 1.6, -12, 1, 9); // warm wings, front left and right: a turned face still finds light
+  panel(8, 9, "#e9d6b4", 1.3, 12, 0, 9);
+  return s;
+}
+
 const pmrem = new THREE.PMREMGenerator(renderer);
 const env = pmrem.fromScene(studio(), 0.02).texture;
+const cardEnv = pmrem.fromScene(cardStudio(), 0.02).texture;
 
 /* ───────────── Materials ───────────── */
 
@@ -342,6 +370,7 @@ const objects = {
   },
 };
 Object.assign(objects, newYearObjects({ THREE, M, RoundedBoxGeometry, extrude, roundedPolygon, mesh, pose }));
+Object.assign(objects, cardObjects({ THREE, M, RoundedBoxGeometry, extrude, roundedPolygon, mesh, pose }));
 
 /* ───────────── Capture ───────────── */
 
@@ -412,7 +441,9 @@ function dispose(root) {
 async function render(name) {
   const root = objects[name]();
   const scene = new THREE.Scene();
-  scene.environment = env;
+  const card = name.startsWith("cards/");
+  scene.environment = card ? cardEnv : env;
+  renderer.toneMappingExposure = card ? 1.25 : 1;
   scene.add(root);
   root.updateMatrixWorld(true);
   const sphere = new THREE.Box3().setFromObject(root, true).getBoundingSphere(new THREE.Sphere());

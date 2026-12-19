@@ -12,9 +12,9 @@ import { pluralRu } from "@/lib/format";
 const MIN_RATED = 3;
 
 /**
- * «Отзывы» before the final card (content/reviews.ts): the heading with the average rating and a
- * way to leave one, then every review as a wall (review-wall.tsx). Not a menu category: the «Обо
- * мне» card links here (#reviews). Without reviews to show the block isn't rendered at all.
+ * «Отзывы» right after the plans (content/reviews.ts): the heading with the average rating and a
+ * way to leave one, then every review as a wall (review-wall.tsx). Not in the menu (#reviews).
+ * Without reviews to show the block isn't rendered at all.
  */
 export function ReviewsSection() {
   const reviews = publishedReviews;
@@ -28,15 +28,13 @@ export function ReviewsSection() {
       <div className="mx-auto max-w-6xl">
         <div className="flex flex-col gap-8 lg:flex-row lg:items-end lg:justify-between lg:gap-12">
           <SectionHeading
-            comp="COMP 05"
-            timecode="00:01:36:00"
             className="max-w-2xl"
             title={
               <>
-                Говорят те, кто <span className="text-gradient">уже монтирует</span>
+                Что говорят <span className="text-gradient">монтажёры и заказчики</span>
               </>
             }
-            description="Монтажёры, блогеры и заказчики — о паке, разборах, ресурсах и совместной работе."
+            description="О паке, разборах и совместной работе."
           />
 
           {/* The rating at a glance and a way to add to it */}

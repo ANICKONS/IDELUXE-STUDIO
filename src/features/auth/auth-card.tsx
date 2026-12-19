@@ -3,14 +3,13 @@ import { LogoMark } from "@/components/icons";
 import { NewYearSnowCap } from "@/features/new-year";
 
 /**
- * The glass card every auth screen lives in: sign-in and sign-up (auth-form.tsx), confirming an
- * address, setting a new password. One place for the light falling from above, the mark and the
- * heading, so the screens can't drift apart.
+ * The glass card of the sign-in screen (auth-form.tsx): the light falling from above, the mark and
+ * the heading.
  */
 export function AuthCard({
   title,
   lead,
-  /** Changing it replays the heading's entrance (switching sign-in ↔ sign-up). */
+  /** Changing it replays the heading's entrance. */
   titleKey,
   children,
 }: {
@@ -33,7 +32,7 @@ export function AuthCard({
       <div className="text-center">
         <div className="relative mx-auto w-fit">
           <span aria-hidden className="absolute -inset-3 rounded-full bg-accent-strong/30 blur-xl" />
-          <LogoMark size={52} className="relative" />
+          <LogoMark height={28} className="relative" />
         </div>
         <p className="kicker mt-5">Личный кабинет IDELUXE</p>
         {/* Re-mounts when titleKey changes, so the new title glides in */}

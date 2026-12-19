@@ -1,6 +1,6 @@
 /**
  * Number and time formatting. Done by hand (no Intl): server and client must produce the very
- * same string, otherwise hydration of counters (StatCounter) would mismatch.
+ * same string, otherwise hydration would mismatch.
  */
 
 const NBSP = "\u00A0";

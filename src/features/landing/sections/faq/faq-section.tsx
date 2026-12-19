@@ -1,34 +1,39 @@
 import { FaqList } from "@/components/ui/faq-list";
 import { SectionHeading } from "@/components/ui/section-heading";
-import { OpenChatButton } from "@/features/chat";
+import { Chapter } from "@/features/landing/sections/chapter";
 import { landingAnchors } from "@/config/routes";
-import { faq } from "@/content/landing";
+import { landingFaq } from "@/content/landing";
 
-/** Questions about the platform and buying (FaqList: one answer open at a time, works without JavaScript). */
+/**
+ * The main questions (content/landing.ts → landingFaq), just the answers: FaqList, one open at a
+ * time, works without JavaScript. Desktop: two columns of one accordion (the same `name`); the left
+ * one holds the open first answer, so it gets a third of the questions and the columns end about
+ * level. Phones: one column, in order.
+ */
 export function FaqSection() {
+  const left = Math.max(1, Math.round(landingFaq.length / 3));
+  const columns = [landingFaq.slice(0, left), landingFaq.slice(left)];
   return (
-    // No section-screen here: the reviews and the final CTA card follow right after the questions
-    <section id={landingAnchors.faq} className="section relative px-4">
-      <div className="mx-auto grid max-w-6xl grid-cols-1 gap-12 lg:grid-cols-[minmax(0,4fr)_minmax(0,7fr)]">
-        <div>
-          <SectionHeading
-            comp="COMP 04"
-            timecode="00:01:12:00"
-            ghost="FAQ"
-            title="Частые вопросы"
-            description="Не нашёл ответ? Спроси ИИ-ассистента или напиши IDELUXE в Telegram."
-          />
-          <OpenChatButton className="btn btn-glass btn-md mt-8">Спросить ассистента</OpenChatButton>
-        </div>
+    // section-top: opening an answer changes the block's height; it shouldn't shift the block
+    <section id={landingAnchors.faq} className="section section-top relative px-4 [--section-content:39rem]">
+      <div className="mx-auto max-w-6xl">
+        <Chapter n={4} label="FAQ" />
+        <SectionHeading ghost="FAQ" title="Частые вопросы" />
 
-        {/* lg: questions get roomier on tall screens (spacing follows the screen height), so the
-            list spreads over the category's screen instead of leaving it half empty */}
-        <FaqList
-          items={faq}
-          name="faq"
-          className="lg:space-y-[clamp(0.75rem,1.3svh,1.25rem)]"
-          summaryClassName="lg:py-[clamp(1.25rem,2.4svh,2rem)]"
-        />
+        {/* Low enough for the outlined «FAQ» behind the heading to show whole. lg: questions get
+            roomier on tall screens (spacing follows the screen height) */}
+        <div className="mt-12 lg:mt-24 grid items-start gap-3 lg:grid-cols-2 lg:gap-x-5">
+          {columns.map((items, i) => (
+            <FaqList
+              key={i}
+              items={items}
+              name="faq"
+              openFirst={i === 0}
+              className="lg:space-y-[clamp(0.75rem,1.3svh,1.25rem)]"
+              summaryClassName="lg:py-[clamp(1.25rem,2.4svh,2rem)]"
+            />
+          ))}
+        </div>
       </div>
     </section>
   );

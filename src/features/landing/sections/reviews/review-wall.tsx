@@ -17,8 +17,10 @@ const FOLD_MS = 800;
  * A long wall is folded to about two rows with a soft fade and «Показать все отзывы»; it unfolds
  * smoothly to its full height and folds back («Свернуть», then the block's top is brought back
  * into view). Screen readers read every review either way; a keyboard reaching a card under the
- * fold unfolds it. `overflow: clip`, not hidden: hidden would make the wall a scroll container,
- * and the cards' scroll-driven entrance (`reveal`) would follow it instead of the page.
+ * fold unfolds it. The fold is `overflow-y: clip`, not hidden: hidden would make the wall a scroll
+ * container, and the cards' scroll-driven entrance (`reveal`) would follow it instead of the page.
+ * Only the height is clipped, so the cards' shadows and the featured ones' warm glow spill past the
+ * wall's sides softly instead of ending in a straight edge; once fully open, nothing is clipped.
  */
 export function ReviewWall({ reviews, className }: { reviews: Review[]; className?: string }) {
   const wallRef = useRef<HTMLDivElement>(null);
@@ -56,14 +58,19 @@ export function ReviewWall({ reviews, className }: { reviews: Review[]; classNam
     void wall.offsetHeight; // the start height is set before the target
     wall.style.maxHeight = `${wall.scrollHeight}px`;
     setOpen(true);
-    // Then no limit at all: the wall follows its content (resizes, fonts)
-    timerRef.current = window.setTimeout(() => (wall.style.maxHeight = "none"), FOLD_MS);
+    // Then no limit at all: the wall follows its content (resizes, fonts), the last row's glow
+    // isn't cut at the bottom
+    timerRef.current = window.setTimeout(() => {
+      wall.style.maxHeight = "none";
+      wall.style.overflowY = "visible";
+    }, FOLD_MS);
   }, []);
 
   const fold = useCallback(() => {
     const wall = wallRef.current;
     if (!wall) return;
     window.clearTimeout(timerRef.current);
+    wall.style.overflowY = "";
     wall.style.maxHeight = `${wall.scrollHeight}px`;
     void wall.offsetHeight;
     wall.style.maxHeight = ""; // back to the fold's own height (the class)
@@ -84,7 +91,7 @@ export function ReviewWall({ reviews, className }: { reviews: Review[]; classNam
           if (wall && e.target.getBoundingClientRect().bottom > wall.getBoundingClientRect().bottom - 24) unfold();
         }}
         className={cn(
-          "relative overflow-clip transition-[max-height] duration-[800ms] ease-[cubic-bezier(0.22,1,0.36,1)]",
+          "relative overflow-x-visible overflow-y-clip transition-[max-height] duration-[800ms] ease-[cubic-bezier(0.22,1,0.36,1)]",
           "max-h-[var(--fold)] [--fold:52rem] md:[--fold:44rem] lg:[--fold:40rem]",
         )}
       >

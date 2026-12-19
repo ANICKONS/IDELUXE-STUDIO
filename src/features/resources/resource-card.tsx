@@ -8,6 +8,9 @@ import { FormGlyph, ItemIcon, itemTint, subtitle } from "@/features/resources/gl
 import type { Audience } from "@/features/resources/types";
 import { cn } from "@/lib/utils";
 
+/** Cards that come in with the page (the first rows); the rest are simply there. */
+const ENTRANCE_CARDS = 12;
+
 /**
  * An item in the grid, like an app in a store: its icon in the middle, the name, the developer and
  * a line about it. Top left: «Модуль» / «Коллекция», or the versions it comes in; top right a lock
@@ -30,10 +33,11 @@ export function ResourceCard({
   audience: Audience;
   onOpen: (id: string) => void;
 }) {
-  const [entrance] = useState(() => (fresh ? "res-card-in" : "arrive"));
+  // The page entrance only for the first rows (as the lesson cards: features/learn/lesson-card.tsx)
+  const [entrance] = useState(() => (fresh ? "res-card-in" : index < ENTRANCE_CARDS ? "arrive" : ""));
   const locked = audience === "free" && !item.open;
   const freeHint = audience === "guest" && item.free && item.kind !== "program";
-  const n = Math.min(index, 11);
+  const n = Math.min(index, ENTRANCE_CARDS - 1);
   const collection = item.kind !== "program" && item.form === "collection";
 
   // Top-left badge: a module / a collection, or the versions to choose from
@@ -73,7 +77,7 @@ export function ResourceCard({
         {(locked || freeHint) && (
           <span
             aria-hidden
-            title={locked ? "Открывается в IDX LITE и PRO" : "Открыт в бесплатном аккаунте"}
+            title={locked ? "Открывается в IDX BASE" : "Открыт в бесплатном аккаунте"}
             className={cn(
               "absolute top-3 right-3 inline-flex size-6 items-center justify-center rounded-full border",
               locked ? "border-white/10 bg-ink-950/50 text-dim" : "border-accent/30 bg-accent/10 text-accent-soft",

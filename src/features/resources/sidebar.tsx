@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { ArrowRight, ArrowUpRight, ChevronDown, CircleCheck, Clapperboard, Lock, LockOpen } from "lucide-react";
 import { TelegramIcon } from "@/components/icons";
-import { registerHref, routes } from "@/config/routes";
+import { routes } from "@/config/routes";
 import { site } from "@/config/site";
 import { formLabel, kindLabel, sections, type AddonForm, type ResourceKind } from "@/content/resource-taxonomy";
 import type { FormFilter } from "@/features/resources/filter";
@@ -116,7 +116,7 @@ export function Sidebar({
                               />
                               <FormGlyph kind={s} form={g} size={14} className={cn("shrink-0", picked ? "text-accent-soft" : "text-dim")} />
                               <span className="flex-1 truncate">{formName(s, g)}</span>
-                              <span className="font-mono text-[10.5px] text-dim tabular-nums">{count}</span>
+                              <span className="font-mono text-[11.5px] text-dim tabular-nums">{count}</span>
                             </button>
                           </li>
                         );
@@ -183,7 +183,7 @@ export function AccessNote({ audience, admin, openCount, className }: { audience
         <p>{admin ? "Аккаунт администратора: весь каталог открыт." : "Весь каталог открыт: ссылки и установка по шагам."}</p>
       ) : audience === "free" ? (
         <p>
-          Открыты программы и {openCount} {pluralRu(openCount, ["бесплатная позиция", "бесплатные позиции", "бесплатных позиций"])}. Весь каталог — в IDX LITE.{" "}
+          Открыты программы и {openCount} {pluralRu(openCount, ["бесплатная позиция", "бесплатные позиции", "бесплатных позиций"])}. Весь каталог — в IDX BASE.{" "}
           <Link href={routes.pricing} className={linkClass}>
             Тарифы <ArrowRight size={12} />
           </Link>
@@ -192,11 +192,7 @@ export function AccessNote({ audience, admin, openCount, className }: { audience
         <p>
           Скачивание — с аккаунтом: программы и бесплатные плагины открываются сразу.{" "}
           <Link href={routes.login} className={linkClass}>
-            Войти
-          </Link>{" "}
-          или{" "}
-          <Link href={registerHref} className={linkClass}>
-            создать аккаунт
+            Войти <ArrowRight size={12} />
           </Link>
         </p>
       )}

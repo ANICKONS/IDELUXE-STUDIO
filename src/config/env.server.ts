@@ -30,16 +30,9 @@ export const serverEnv = {
   /** Telegram login: Client ID and Secret from @BotFather → Login Widget (OpenID Connect). */
   telegramClientId: process.env.TELEGRAM_CLIENT_ID ?? "",
   telegramClientSecret: process.env.TELEGRAM_CLIENT_SECRET ?? "",
-
-  /* ── Mail (lib/server/mail.ts): address confirmation and password reset ── */
-  smtpHost: process.env.SMTP_HOST ?? "",
-  smtpPort: int(process.env.SMTP_PORT, 465) || 465,
-  smtpUser: process.env.SMTP_USER ?? "",
-  smtpPassword: process.env.SMTP_PASSWORD ?? "",
-  /** Sender, e.g. `IDELUXE STUDIO <no-reply@ideluxe.ru>`. Falls back to SMTP_USER. */
-  mailFrom: process.env.MAIL_FROM || process.env.SMTP_USER || "",
-  /** Where replies go (support), if different from the sender. */
-  mailReplyTo: process.env.MAIL_REPLY_TO ?? "",
+  /** Yandex login: an app in oauth.yandex.ru (ClientID and Client secret). */
+  yandexClientId: process.env.YANDEX_CLIENT_ID ?? "",
+  yandexClientSecret: process.env.YANDEX_CLIENT_SECRET ?? "",
   /** Accounts with full access (the owner, testers), comma-separated emails. */
   adminEmails: (process.env.ADMIN_EMAILS ?? "")
     .split(",")
@@ -47,10 +40,30 @@ export const serverEnv = {
     .filter(Boolean),
   /** Bearer token for /api/internal/* (the Telegram bot grants access with it). Empty → those endpoints are off. */
   internalApiSecret: process.env.INTERNAL_API_SECRET ?? "",
+
+  /* ── The Telegram bot (lib/server/bot, README → «Бот»): its webhook is /api/telegram/webhook ── */
+  /** The site's bot: its Login Widget is the Telegram sign-in, the bot itself gives past buyers their discount. */
+  telegramBotToken: process.env.TELEGRAM_BOT_TOKEN ?? "",
+  /** Telegram user ids that run the bot (connect the buyers' group, /admin, /add, /remove); the site is fully open to them too. */
+  telegramAdminIds: (process.env.TELEGRAM_ADMIN_IDS ?? "")
+    .split(",")
+    .map((s) => Number(s.trim()))
+    .filter((n) => Number.isSafeInteger(n) && n > 0),
+  /* ── Kinescope DRM (lib/server/kinescope.ts): Kinescope signs in to /api/kinescope/drm with these ── */
+  kinescopeDrmUser: process.env.KINESCOPE_DRM_USER ?? "",
+  kinescopeDrmPassword: process.env.KINESCOPE_DRM_PASSWORD ?? "",
+  /** Kinescope API (Настройки → API-токены): the lesson editor in /admin reads a video's length and poster with it. */
+  kinescopeApiToken: process.env.KINESCOPE_API_TOKEN ?? "",
+  /* ── Object storage for «Ресурсы» files (lib/server/storage.ts): S3-compatible, presigned links ── */
+  /** e.g. https://storage.yandexcloud.net */
+  storageEndpoint: process.env.STORAGE_ENDPOINT ?? "",
+  /** e.g. ru-central1 */
+  storageRegion: process.env.STORAGE_REGION ?? "",
+  storageAccessKey: process.env.STORAGE_ACCESS_KEY ?? "",
+  storageSecretKey: process.env.STORAGE_SECRET_KEY ?? "",
 };
 
 export const isAiConfigured = () => Boolean(serverEnv.aiApiKey);
 export const isGoogleConfigured = () => Boolean(serverEnv.googleClientId && serverEnv.googleClientSecret);
 export const isTelegramConfigured = () => Boolean(serverEnv.telegramClientId && serverEnv.telegramClientSecret);
-/** Without mail there is no address confirmation and no password reset (lib/server/auth.ts). */
-export const isMailConfigured = () => Boolean(serverEnv.smtpHost && serverEnv.smtpUser && serverEnv.smtpPassword && serverEnv.mailFrom);
+export const isYandexConfigured = () => Boolean(serverEnv.yandexClientId && serverEnv.yandexClientSecret);

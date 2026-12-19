@@ -1,4 +1,5 @@
 import { PLANET_FRAG, QUAD_VERT, SURFACE_FRAG } from "@/features/backdrop/planet-shaders";
+import { canvasScale, initQuality, QUALITY, readQuality, rendererOf } from "@/lib/quality";
 
 /*
  * A huge planet in the backdrop, lit from behind (rim light, sunrise glow); its night side is
@@ -75,30 +76,42 @@ const orbit = (yaw: number, pitch: number) => mul(rotY(yaw), rotX(pitch));
 /** GLSL wants column-major. */
 const columnMajor = (m: Mat3) => new Float32Array(transpose(m));
 
-function compile(gl: WebGLRenderingContext, type: number, src: string) {
-  const shader = gl.createShader(type);
-  if (!shader) throw new Error("planet: createShader failed");
-  gl.shaderSource(shader, src);
-  gl.compileShader(shader);
-  if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS) && !gl.isContextLost()) {
-    throw new Error(`planet: ${gl.getShaderInfoLog(shader)}`);
-  }
-  return shader;
-}
+/*
+ * Shader compilation. The surface shader (lots of noise) takes the GPU seconds to compile on
+ * Windows (ANGLE → Direct3D): asking for the link status right away froze the page's main thread
+ * for that long — the preloader stood still and the site opened ~5 s late. With
+ * KHR_parallel_shader_compile the programs compile in the background and the frames poll
+ * COMPLETION_STATUS_KHR; the planet simply fades in once it's ready. Without the extension the
+ * status is read at once (the old, blocking way).
+ */
+type Parallel = { COMPLETION_STATUS_KHR: number } | null;
 
 function program(gl: WebGLRenderingContext, fragment: string) {
   const p = gl.createProgram();
   if (!p) throw new Error("planet: createProgram failed");
-  const vs = compile(gl, gl.VERTEX_SHADER, QUAD_VERT);
-  const fs = compile(gl, gl.FRAGMENT_SHADER, fragment);
-  gl.attachShader(p, vs);
-  gl.attachShader(p, fs);
+  const shader = (type: number, src: string) => {
+    const sh = gl.createShader(type);
+    if (!sh) throw new Error("planet: createShader failed");
+    gl.shaderSource(sh, src);
+    gl.compileShader(sh);
+    gl.attachShader(p, sh);
+    return sh;
+  };
+  const vs = shader(gl.VERTEX_SHADER, QUAD_VERT);
+  const fs = shader(gl.FRAGMENT_SHADER, fragment);
   gl.bindAttribLocation(p, 0, "aPos");
   gl.linkProgram(p);
+  // Flagged for deletion, freed with the program
   gl.deleteShader(vs);
   gl.deleteShader(fs);
-  if (!gl.getProgramParameter(p, gl.LINK_STATUS) && !gl.isContextLost()) throw new Error(`planet: ${gl.getProgramInfoLog(p)}`);
   return p;
+}
+
+/** True once the program has linked (throws if it failed); false while it's still compiling. */
+function linked(gl: WebGLRenderingContext, p: WebGLProgram, parallel: Parallel): boolean {
+  if (parallel && !gl.getProgramParameter(p, parallel.COMPLETION_STATUS_KHR)) return false;
+  if (!gl.getProgramParameter(p, gl.LINK_STATUS) && !gl.isContextLost()) throw new Error(`planet: ${gl.getProgramInfoLog(p)}`);
+  return true;
 }
 
 type Resources = {
@@ -109,10 +122,27 @@ type Resources = {
   map: WebGLTexture;
   size: [number, number];
   baked: number;
+  /** Both programs have linked and the uniforms are looked up. */
+  ready: boolean;
+  parallel: Parallel;
   u: Record<string, WebGLUniformLocation | null>;
 };
 
-function setup(gl: WebGLRenderingContext, small: boolean): Resources {
+/**
+ * Once both programs have linked: the uniforms (looking them up earlier would wait for the compile).
+ * `wait`: a single still frame (reduced motion, paused) that has to show the planet — wait for it.
+ */
+function whenLinked(gl: WebGLRenderingContext, res: Resources, wait: boolean): boolean {
+  if (res.ready) return true;
+  const parallel = wait ? null : res.parallel;
+  if (!linked(gl, res.draw, parallel) || (res.bake && !linked(gl, res.bake, parallel))) return false;
+  for (const name of ["uMap", "uTexel", "uCanvas", "uScale", "uPlanet", "uGround", "uSky", "uSun", "uSnow"]) res.u[name] = gl.getUniformLocation(res.draw, name);
+  if (res.bake) res.u.uSize = gl.getUniformLocation(res.bake, "uSize");
+  res.ready = true;
+  return true;
+}
+
+function setup(gl: WebGLRenderingContext, small: boolean, mapCap: number): Resources {
   const buffer = gl.createBuffer();
   gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
   gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
@@ -121,9 +151,9 @@ function setup(gl: WebGLRenderingContext, small: boolean): Resources {
 
   // Power-of-two map, so it can wrap around the planet (REPEAT) in WebGL 1. Wide screens get 4K:
   // the landing planet is ~7000 CSS px around, a 2K map made its coastlines and clouds soft
-  // (32 MB of GPU memory, baked once over ~30 frames)
+  // (32 MB of GPU memory, baked once over ~30 frames). The render level caps it (lib/quality.ts)
   const maxSize = gl.getParameter(gl.MAX_TEXTURE_SIZE) as number;
-  const tw = small || maxSize < 2048 ? 1024 : window.innerWidth >= 1200 && maxSize >= 4096 ? 4096 : 2048;
+  const tw = Math.min(mapCap, small || maxSize < 2048 ? 1024 : window.innerWidth >= 1200 && maxSize >= 4096 ? 4096 : 2048);
   const size: [number, number] = [tw, tw / 2];
   const map = gl.createTexture();
   if (!map) throw new Error("planet: createTexture failed");
@@ -141,16 +171,14 @@ function setup(gl: WebGLRenderingContext, small: boolean): Resources {
   gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   if (!complete) throw new Error("planet: framebuffer incomplete");
 
+  const parallel = gl.getExtension("KHR_parallel_shader_compile") as Parallel;
   const draw = program(gl, PLANET_FRAG);
   const bake = program(gl, SURFACE_FRAG);
-  const u: Resources["u"] = {};
-  for (const name of ["uMap", "uTexel", "uCanvas", "uScale", "uPlanet", "uGround", "uSky", "uSun", "uSnow"]) u[name] = gl.getUniformLocation(draw, name);
-  u.uSize = gl.getUniformLocation(bake, "uSize");
 
   gl.disable(gl.DEPTH_TEST);
   gl.disable(gl.BLEND);
   gl.clearColor(0, 0, 0, 0);
-  return { buffer, draw, bake, fbo, map, size, baked: 0, u };
+  return { buffer, draw, bake, fbo, map, size, baked: 0, ready: false, parallel, u: {} };
 }
 
 function release(gl: WebGLRenderingContext, res: Resources) {
@@ -201,10 +229,12 @@ export function createPlanet(canvas: HTMLCanvasElement, { snow = 0 }: PlanetLook
     powerPreference: "low-power",
   });
   if (!gl) return null;
+  // The device's render level starts from its GPU (lib/quality.ts); it also caps the map's size
+  initQuality(rendererOf(gl));
 
   let res: Resources | null;
   try {
-    res = setup(gl, window.innerWidth < 768);
+    res = setup(gl, window.innerWidth < 768, QUALITY[readQuality()].map);
   } catch {
     return null;
   }
@@ -221,7 +251,7 @@ export function createPlanet(canvas: HTMLCanvasElement, { snow = 0 }: PlanetLook
   };
   const onRestored = () => {
     try {
-      res = setup(gl, w < 768);
+      res = setup(gl, w < 768, QUALITY[readQuality()].map);
       blank = false;
     } catch {
       res = null;
@@ -232,11 +262,12 @@ export function createPlanet(canvas: HTMLCanvasElement, { snow = 0 }: PlanetLook
 
   return {
     // The canvas covers the whole screen (the camera can put the planet anywhere); each frame
-    // only renders the rows the planet and its glow actually cover.
+    // only renders the rows the planet and its glow actually cover. Its resolution follows the
+    // render level (lib/quality.ts → canvasScale): the backdrop calls this again when it changes.
     resize(width, height) {
       w = width;
       h = height;
-      scale = Math.min(window.devicePixelRatio || 1, w < 768 ? 1 : 1.5);
+      scale = canvasScale(w, h);
       canvas.width = Math.round(w * scale);
       canvas.height = Math.round(h * scale);
       blank = false;
@@ -244,6 +275,14 @@ export function createPlanet(canvas: HTMLCanvasElement, { snow = 0 }: PlanetLook
 
     draw(view, finish = false) {
       if (!res || gl.isContextLost()) return false;
+      // Still compiling (in the background): nothing to draw yet, the canvas stays transparent
+      try {
+        if (!whenLinked(gl, res, finish)) return false;
+      } catch {
+        release(gl, res);
+        res = null;
+        return false;
+      }
       if (!bakeStrips(gl, res, finish)) return false;
 
       const top = Math.max(0, view.y - view.r - GLOW_PAD);

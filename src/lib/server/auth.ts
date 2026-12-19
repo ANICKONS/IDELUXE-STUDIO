@@ -2,25 +2,41 @@ import "server-only";
 import { betterAuth } from "better-auth";
 import { getMigrations } from "better-auth/db/migration";
 import { nextCookies } from "better-auth/next-js";
-import { genericOAuth, type GenericOAuthConfig } from "better-auth/plugins/generic-oauth";
+import { genericOAuth, yandex, type GenericOAuthConfig } from "better-auth/plugins/generic-oauth";
 import { env } from "@/config/env";
-import { isGoogleConfigured, isMailConfigured, isTelegramConfigured, serverEnv } from "@/config/env.server";
+import { isGoogleConfigured, isTelegramConfigured, isYandexConfigured, serverEnv } from "@/config/env.server";
+import { CONSENT_COOKIE } from "@/config/legal";
+import { recordConsent } from "@/lib/server/consent";
 import { getDb, migrateAppTables } from "@/lib/server/db";
-import { sendResetPasswordMail, sendVerificationMail } from "@/lib/server/mail";
+import { telegramEmail } from "@/lib/telegram-account";
 
 /*
- * Accounts: Better Auth on the site's SQLite file. Three ways in, each switched on by its keys
- * (without them the button on /login explains that it isn't connected):
- *  - email and password — always;
- *  - Telegram — GOOGLE-like OpenID Connect from @BotFather (TELEGRAM_CLIENT_ID/SECRET);
- *  - Google — GOOGLE_CLIENT_ID/SECRET.
- * Sessions live in the database, the browser holds an httpOnly cookie (Secure on https). Passwords
- * are hashed by Better Auth (scrypt). Sign-in, sign-up and the other auth endpoints are
- * rate-limited per IP (X-Real-IP from nginx).
+ * Accounts: Better Auth on the site's SQLite file. Only through a provider — no e-mail and password,
+ * no letters. The first sign-in creates the account. Three ways in, each switched on by its keys
+ * (without them the button on /login says that way isn't connected yet):
+ *  - Telegram — OpenID Connect from @BotFather (TELEGRAM_CLIENT_ID/SECRET);
+ *  - Google — GOOGLE_CLIENT_ID/SECRET;
+ *  - Yandex — YANDEX_CLIENT_ID/SECRET (Better Auth's preset).
+ * The provider's callback is <site>/api/auth/callback/<telegram|google|yandex>.
+ * Sessions live in the database, the browser holds an httpOnly cookie (Secure on https). The auth
+ * endpoints are rate-limited per IP (X-Real-IP from nginx).
+ *
+ * Accounts are joined by e-mail only when the provider vouches for the address (Google does,
+ * Telegram gives none): the same person signing in with Google and with Yandex under different
+ * addresses gets two accounts.
  */
 
 const DAY = 60 * 60 * 24;
-const HOUR = 60 * 60;
+
+/** The claims of a JWT, unverified (the caller makes sure it was checked); null if it isn't one. */
+function jwtClaims(token: string): Record<string, unknown> | null {
+  try {
+    const claims: unknown = JSON.parse(Buffer.from(token.split(".")[1] ?? "", "base64url").toString("utf8"));
+    return claims && typeof claims === "object" && !Array.isArray(claims) ? (claims as Record<string, unknown>) : null;
+  } catch {
+    return null;
+  }
+}
 
 /**
  * Telegram login over OpenID Connect (core.telegram.org/widgets/login): the old iframe widget with
@@ -41,6 +57,18 @@ function telegramProvider(): GenericOAuthConfig {
     // Identity comes from the id_token claims, so its signature must be verifiable
     requireIdTokenVerification: true,
     /*
+     * Telegram has no userinfo endpoint: everything is in the id_token. Better Auth's own reader
+     * takes the token's claims only when they include an e-mail (Telegram gives none), then looks
+     * for a userinfo endpoint and fails ("Unable to get user info"). So the claims are read here;
+     * Better Auth has already checked the token (signature against Telegram's keys, issuer,
+     * audience, nonce) before calling this.
+     */
+    getUserInfo: async (tokens) => {
+      const claims = tokens.idToken ? jwtClaims(tokens.idToken) : null;
+      if (!claims || (claims.id == null && claims.sub == null)) return null;
+      return { ...claims, emailVerified: true };
+    },
+    /*
      * The account key is the Telegram user id (claim `id`), not the internal `sub`: the bot knows
      * exactly this number, so it can grant access with it (api/internal/grant). Must never change
      * afterwards — it is what links purchases to the account.
@@ -52,7 +80,7 @@ function telegramProvider(): GenericOAuthConfig {
       return {
         name: profile.name || username || `Монтажёр ${id.slice(-4)}`,
         image: typeof profile.picture === "string" ? profile.picture : undefined,
-        email: `tg-${id}@telegram.invalid`,
+        email: telegramEmail(id),
         // There is nothing to confirm: Telegram itself vouches for the account
         emailVerified: true,
       };
@@ -60,34 +88,22 @@ function telegramProvider(): GenericOAuthConfig {
   };
 }
 
+/** The providers that go through the generic OAuth plugin, the ones with keys set. */
+function genericProviders(): GenericOAuthConfig[] {
+  return [
+    ...(isTelegramConfigured() ? [telegramProvider()] : []),
+    ...(isYandexConfigured() ? [yandex({ clientId: serverEnv.yandexClientId, clientSecret: serverEnv.yandexClientSecret })] : []),
+  ];
+}
+
 function createAuth() {
   return betterAuth({
-    appName: "IDELUXE STUDIO",
+    appName: "IDELUXE",
     baseURL: env.siteUrl,
     secret: serverEnv.authSecret || undefined,
     database: getDb(),
-    emailAndPassword: {
-      enabled: true,
-      minPasswordLength: 8,
-      maxPasswordLength: 128,
-      /*
-       * With mail set up the address must be confirmed before the first sign-in: otherwise someone
-       * could take an address they don't own and catch the access a buyer later asks the bot to
-       * grant by that e-mail. Without SMTP there is nothing to confirm with, so the account is
-       * signed in right away.
-       */
-      requireEmailVerification: isMailConfigured(),
-      autoSignIn: !isMailConfigured(),
-      sendResetPassword: ({ user, url }) => sendResetPasswordMail({ to: user.email, url }),
-      resetPasswordTokenExpiresIn: HOUR,
-    },
-    emailVerification: {
-      sendVerificationEmail: ({ user, url }) => sendVerificationMail({ to: user.email, url }),
-      sendOnSignUp: isMailConfigured(),
-      // Confirmed from the letter — already signed in, no second trip to the form
-      autoSignInAfterVerification: true,
-      expiresIn: HOUR,
-    },
+    // Only providers: no password form, nothing to sign up with or reset by e-mail
+    emailAndPassword: { enabled: false },
     socialProviders: isGoogleConfigured()
       ? { google: { clientId: serverEnv.googleClientId, clientSecret: serverEnv.googleClientSecret, prompt: "select_account" } }
       : {},
@@ -102,18 +118,34 @@ function createAuth() {
       window: 60,
       max: 60,
       customRules: {
-        "/sign-in/email": { window: 60, max: 5 },
-        "/sign-up/email": { window: 60 * 10, max: 5 },
+        // Starting a sign-in: a few per minute is plenty for a person
+        "/sign-in/social": { window: 60, max: 10 },
       },
     },
     trustedOrigins: [env.siteUrl],
+    databaseHooks: {
+      session: {
+        create: {
+          // A sign-in with the consent checkbox ticked: record the consent for the account (lib/server/consent.ts)
+          // Never in the way of the sign-in itself: a failure here is only logged
+          after: async (session, ctx) => {
+            try {
+              const version = typeof ctx?.getCookie === "function" ? ctx.getCookie(CONSENT_COOKIE) : null;
+              if (version) recordConsent(session.userId, version);
+            } catch (error) {
+              console.error("[auth] consent not recorded", error);
+            }
+          },
+        },
+      },
+    },
     advanced: {
       // nginx sets X-Real-IP to the real client; X-Forwarded-For can be forged by the client
       ipAddress: { ipAddressHeaders: ["x-real-ip"] },
     },
     plugins: [
-      // Telegram is registered as an ordinary social provider: authClient.signIn.social("telegram")
-      ...(isTelegramConfigured() ? [genericOAuth({ config: [telegramProvider()] })] : []),
+      // Telegram and Yandex are registered as ordinary social providers: authClient.signIn.social("telegram" | "yandex")
+      ...(genericProviders().length ? [genericOAuth({ config: genericProviders() })] : []),
       // Must stay last: lets server actions set the session cookie
       nextCookies(),
     ],

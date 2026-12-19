@@ -77,6 +77,17 @@ function bokeh(color: string) {
   return c;
 }
 
+/** Swaps the sprite canvases in a list for ImageBitmaps once they're ready (the canvases serve until then). */
+export function bitmaps(list: CanvasImageSource[]) {
+  if (typeof createImageBitmap !== "function") return;
+  list.forEach((c, i) => {
+    if (c instanceof HTMLCanvasElement)
+      createImageBitmap(c)
+        .then((b) => (list[i] = b))
+        .catch(() => {});
+  });
+}
+
 export type Snow = {
   resize(width: number, height: number): void;
   /** Advances the flakes by the frame's step (not on still frames) and draws them. */
@@ -85,7 +96,9 @@ export type Snow = {
 
 export function createSnow(): Snow {
   // [ivory dot, frost dot, warm bokeh, frost bokeh]; bokeh ones are 2 and 3
-  const sprites = [dot(IVORY), dot(FROST), bokeh(WARM), bokeh(FROST)];
+  const sprites: CanvasImageSource[] = [dot(IVORY), dot(FROST), bokeh(WARM), bokeh(FROST)];
+  // Drawn hundreds of times a frame: as bitmaps, not canvases (each canvas drawImage takes a snapshot of it)
+  bitmaps(sprites);
   let w = 0;
   let h = 0;
   let flakes: Flake[] = [];

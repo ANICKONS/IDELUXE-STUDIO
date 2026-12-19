@@ -6,7 +6,7 @@ import { DiscordIcon, TelegramIcon } from "@/components/icons";
 import { HashLink } from "@/components/layout/hash-link";
 import { telegramLinks, type NavItem } from "@/config/navigation";
 import { routes } from "@/config/routes";
-import { site } from "@/config/site";
+import { site, hasDiscord } from "@/config/site";
 import type { SessionUser } from "@/types/session";
 import { cn } from "@/lib/utils";
 
@@ -73,6 +73,7 @@ export function MobileNav({
               </a>
             </li>
           ))}
+          {hasDiscord && (
           <li>
             <a
               href={site.discord.url}
@@ -85,6 +86,7 @@ export function MobileNav({
               <span className="ml-auto text-xs text-dim">{site.discord.hint}</span>
             </a>
           </li>
+          )}
         </ul>
       </nav>
     </div>

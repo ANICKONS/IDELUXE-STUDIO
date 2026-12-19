@@ -1,0 +1,10 @@
+export { BuyersView } from "@/features/admin/buyers-view";
+export { LessonPageView } from "@/features/admin/lesson-page-view";
+export { LessonsView } from "@/features/admin/lessons-view";
+export { OverviewView } from "@/features/admin/overview-view";
+export { PromoView } from "@/features/admin/promo-view";
+export { StatsView } from "@/features/admin/stats-view";
+export { UserView } from "@/features/admin/user-view";
+export { UsersView } from "@/features/admin/users-view";
+export { ResourcePageView } from "@/features/admin/resource-page-view";
+export { ResourcesView } from "@/features/admin/resources-view";

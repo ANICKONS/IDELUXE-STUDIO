@@ -20,6 +20,7 @@ import {
 import { reels, type Reel } from "@/config/media";
 import { routes } from "@/config/routes";
 import { OPEN_REEL_EVENT, type OpenReelDetail } from "@/features/reel/events";
+import { watchVideoFrames } from "@/lib/video-frames";
 import { setVideoHold } from "@/lib/video-hold";
 import { useMediaQuery } from "@/lib/hooks/use-media-query";
 import { cn } from "@/lib/utils";
@@ -121,7 +122,7 @@ export function ReelTheatre() {
     }
   }, []);
 
-  /* ── Open (from any ReelButton) ── */
+  /* ── Open (openReel() in events.ts) ── */
   useEffect(() => {
     const onOpen = (e: Event) => {
       const { reel: requested, origin } = (e as CustomEvent<OpenReelDetail>).detail;
@@ -251,33 +252,40 @@ export function ReelTheatre() {
 
   useEffect(() => () => restoreOrigin(), [restoreOrigin]);
 
-  /* ── Playhead, timecode and ambient light: one rAF loop, no React re-renders ── */
+  /*
+   * Playhead, timecode and ambient light, no React re-renders: while the video plays, once per video
+   * frame it presents (requestVideoFrameCallback; a 30 fps loop where that's missing), paused — once
+   * per jump. Not on every display refresh: the timecode counts the video's frames, not the screen's.
+   */
   useEffect(() => {
-    if (!reel) return;
-    let raf = 0;
-    let tick = 0;
+    const v = videoRef.current;
+    if (!reel || !v) return;
     let lastSecond = -1;
-    const loop = () => {
-      const v = videoRef.current;
+    let shown = "";
+    let lastLight = 0;
+    const paint = () => {
       const frame = frameRef.current;
-      if (v && frame && v.duration) {
-        frame.style.setProperty("--p", String(v.currentTime / v.duration));
-        if (rangeRef.current && !scrubbingRef.current) rangeRef.current.value = String(v.currentTime);
-        if (timecodeRef.current) timecodeRef.current.textContent = timecode(v.currentTime, reel.fps);
-        const second = Math.floor(v.currentTime);
-        if (second !== lastSecond && rangeRef.current) {
-          lastSecond = second;
-          rangeRef.current.setAttribute("aria-valuetext", timecode(v.currentTime, reel.fps).slice(3, 8));
-        }
-        const canvas = ambientRef.current;
-        if (canvas && !v.paused && v.readyState >= 2 && ++tick % 6 === 0) {
-          canvas.getContext("2d")?.drawImage(v, 0, 0, canvas.width, canvas.height);
-        }
+      if (!frame || !v.duration) return;
+      frame.style.setProperty("--p", String(v.currentTime / v.duration));
+      if (rangeRef.current && !scrubbingRef.current) rangeRef.current.value = String(v.currentTime);
+      const tc = timecode(v.currentTime, reel.fps);
+      if (tc !== shown && timecodeRef.current) {
+        shown = tc;
+        timecodeRef.current.textContent = tc;
       }
-      raf = requestAnimationFrame(loop);
+      const second = Math.floor(v.currentTime);
+      if (second !== lastSecond && rangeRef.current) {
+        lastSecond = second;
+        rangeRef.current.setAttribute("aria-valuetext", tc.slice(3, 8));
+      }
+      const canvas = ambientRef.current;
+      const now = performance.now();
+      if (canvas && !v.paused && v.readyState >= 2 && now - lastLight > 100) {
+        lastLight = now;
+        canvas.getContext("2d")?.drawImage(v, 0, 0, canvas.width, canvas.height);
+      }
     };
-    raf = requestAnimationFrame(loop);
-    return () => cancelAnimationFrame(raf);
+    return watchVideoFrames(v, paint);
   }, [reel]);
 
   useEffect(() => {

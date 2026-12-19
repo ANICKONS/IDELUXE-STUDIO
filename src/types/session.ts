@@ -7,20 +7,20 @@ export type SessionUser = {
   name: string;
   email: string;
   avatarUrl: string | null;
+  /** Signed in through Telegram: its user id (the account's e-mail is then a technical one, not shown). */
+  telegramId: number | null;
 };
 
-/** What the account has paid for (content/plans.ts explains the plans). */
-export type Tier = "free" | "lite" | "pro";
-
+/**
+ * What the account has bought (content/plans.ts explains the plans). Everything is bought once and
+ * kept for good; IDX FULL = both.
+ */
 export type AccessInfo = {
-  /** The best active subscription. PRO includes everything LITE has. */
-  tier: Tier;
-  /** Owns IDX PACK (bought on its own or within IDX FULL). */
+  /** Owns IDX PACK (on its own or within IDX FULL): the materials. */
   pack: boolean;
-  /** End of the active period, ms since epoch; null — not active. */
-  liteUntil: number | null;
-  proUntil: number | null;
-  /** Owner / testers (ADMIN_EMAILS): everything is open. */
+  /** Owns IDX BASE (on its own or within IDX FULL): the tutorials, «Ресурсы», the AI assistant. */
+  base: boolean;
+  /** Owner / testers (ADMIN_EMAILS, or TELEGRAM_ADMIN_IDS for a Telegram sign-in): everything is open. */
   admin: boolean;
 };
 

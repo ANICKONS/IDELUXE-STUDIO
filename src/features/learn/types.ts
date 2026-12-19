@@ -1,13 +1,13 @@
 import type { AppCode } from "@/components/ui/app-tile";
 import type { ProgramId } from "@/content/resource-taxonomy";
-import type { TutorialSection } from "@/content/tutorial-categories";
+import type { TutorialCategory } from "@/features/learn/categories";
 
 /*
  * What the tutorials hand to the browser (built on the server by catalog.server.ts): every lesson's
  * public facts, and only for the lessons open to this account — the video and the files.
  */
 
-/** Who is looking: no account / free mode (intro lessons) / everything open (PRO, admin). */
+/** Who is looking: no account / free mode (intro lessons) / everything open (BASE, admin). */
 export type Audience = "guest" | "free" | "full";
 
 export type Chapter = { at: number; title: string };
@@ -15,7 +15,10 @@ export type Chapter = { at: number; title: string };
 /** A lesson as the catalog and the lists show it. */
 export type LessonCard = {
   slug: string;
-  section: TutorialSection;
+  /** The section's slug… */
+  section: string;
+  /** …and the section itself (its name, tint, icon and cover object), so the browser needs no lookup. */
+  category: TutorialCategory;
   title: string;
   summary: string;
   /** Seconds. */
@@ -44,7 +47,9 @@ export type Material = {
   open: boolean;
 } & ({ code: AppCode; mark?: never; tint?: never } | { code?: never; mark: string; tint: string });
 
-export type LessonVideo = {
+/** A video file of the site's own (the stand-in until the lessons are in Kinescope): player.tsx. */
+export type FileVideo = {
+  source: "file";
   renditions: { label: string; src: string; minWidth: number }[];
   aspect: number;
   /** A stand-in (the lesson isn't uploaded yet). */
@@ -52,6 +57,17 @@ export type LessonVideo = {
   /** The video's own length when it isn't the lesson's (a stand-in), s. */
   length?: number;
 };
+
+/** A lesson in Kinescope: kinescope-player.tsx. Built per account (features/learn/catalog.server.ts). */
+export type KinescopeVideo = {
+  source: "kinescope";
+  /** https://kinescope.io/embed/<id> */
+  url: string;
+  /** Signed for this account and video, short-lived: Kinescope hands it to /api/kinescope/drm (DRM). */
+  token: string;
+};
+
+export type LessonVideo = FileVideo | KinescopeVideo;
 
 export type LessonFile = { label: string; href: string; size?: string };
 

@@ -166,23 +166,27 @@
   }
 }
 
-/* Cards and panels rise out of the depth of space as they come into view */
+/* Cards and panels rise softly into place as they come into view, and fade back a little as they
+   leave through the top (styles/effects.css → .reveal). Kept quiet on purpose: a plain rise and
+   fade, no 3D tilt — with everything else moving on the page, less reads as more expensive. One animation with its keyframes
+   on the view timeline's ranges: as two animations of the same properties (rise + drift away) they
+   couldn't run on the compositor, and every scrolled frame restyled them on the main thread. */
 @keyframes reveal {
-  from {
+  entry 0% {
     opacity: 0;
-    transform: perspective(1400px) translate3d(0, 56px, -160px) rotateX(14deg);
+    transform: translate3d(0, 36px, 0) scale(0.97);
   }
-  to {
+  entry 75% {
     opacity: 1;
     transform: none;
   }
-}
-
-/* …and leave through the top by drifting back into space */
-@keyframes recede {
-  to {
-    opacity: 0.2;
-    transform: perspective(1400px) translate3d(0, -24px, -120px) rotateX(-8deg);
+  exit 30% {
+    opacity: 1;
+    transform: none;
+  }
+  exit 100% {
+    opacity: 0.3;
+    transform: translate3d(0, -16px, 0) scale(0.98);
   }
 }
 
@@ -196,15 +200,6 @@
   }
 }
 
-@keyframes marquee {
-  from {
-    transform: translateX(0);
-  }
-  to {
-    transform: translateX(-50%);
-  }
-}
-
 /* A ring spreading out of a button (the assistant's launcher): transform + opacity only, so it
    runs on the compositor instead of repainting a box-shadow every frame */
 @keyframes ping-soft {
@@ -215,15 +210,6 @@
   to {
     opacity: 0;
     transform: scale(1.6);
-  }
-}
-
-@keyframes shimmer {
-  from {
-    background-position: -200% 0;
-  }
-  to {
-    background-position: 200% 0;
   }
 }
 
@@ -282,98 +268,41 @@
   }
 }
 
-/* Floating preview window; --tilt sets its resting angle */
-@keyframes window-float {
-  0%,
-  100% {
-    transform: translateY(0) rotate(var(--tilt, 0deg));
-  }
-  50% {
-    transform: translateY(-10px) rotate(calc(var(--tilt, 0deg) - 1deg));
-  }
-}
-
-/* Click hint (one loop ≈ 5.5 s, features/reel/click-hint.tsx): a cursor glides onto the play
-   button, presses it (the button dips, a ring bursts out, the caption shows up), then leaves.
-   The end state of every keyframe is "at rest", so with reduced motion only the static button remains. */
-@keyframes hint-cursor {
-  0%,
-  6% {
+/* ── Scroll cue under the first screen (landing/sections/hero/scroll-cue.tsx) ──
+   The playhead glides down its ruler and pauses, every 3.2 s — slow on purpose, the edit above is
+   fast enough. The cue fades out over the first 160 px of scrolling (scroll-driven where supported). */
+@keyframes scroll-cue-head {
+  0% {
+    transform: translate(-50%, 0) rotate(45deg);
     opacity: 0;
-    transform: translate(48px, 44px) scale(1);
   }
-  22% {
+  15% {
     opacity: 1;
-    transform: translate(6px, 8px) scale(1);
   }
-  28% {
-    transform: translate(6px, 8px) scale(0.8);
+  60% {
+    transform: translate(-50%, 2.4rem) rotate(45deg);
+    opacity: 0.9;
   }
-  35% {
-    transform: translate(6px, 8px) scale(1);
-  }
-  54% {
-    opacity: 1;
-    transform: translate(6px, 8px) scale(1);
-  }
-  64%,
+  75%,
   100% {
+    transform: translate(-50%, 2.4rem) rotate(45deg);
     opacity: 0;
-    transform: translate(30px, 30px) scale(1);
   }
 }
-
-@keyframes hint-press {
-  0%,
-  26% {
-    transform: scale(1);
-    background-color: rgb(255 255 255 / 0.08);
-  }
-  30% {
-    transform: scale(0.86);
-    background-color: rgb(255 255 255 / 0.22);
-  }
-  38% {
-    transform: scale(1.05);
-  }
-  46%,
-  100% {
-    transform: scale(1);
-    background-color: rgb(255 255 255 / 0.08);
+.scroll-cue-head {
+  transform: translate(-50%, 0) rotate(45deg);
+  animation: scroll-cue-head 3.2s cubic-bezier(0.45, 0, 0.25, 1) infinite;
+}
+@keyframes scroll-cue-fade {
+  to {
+    opacity: 0;
+    transform: translateY(0.5rem);
   }
 }
-
-@keyframes hint-ripple {
-  0%,
-  28% {
-    opacity: 0;
-    transform: scale(0.9);
-  }
-  31% {
-    opacity: 0.85;
-    transform: scale(1);
-  }
-  56%,
-  100% {
-    opacity: 0;
-    transform: scale(2.3);
-  }
-}
-
-@keyframes hint-caption {
-  0%,
-  22% {
-    opacity: 0;
-    transform: translateY(5px);
-  }
-  30%,
-  56% {
-    opacity: 1;
-    transform: translateY(0);
-  }
-  66%,
-  100% {
-    opacity: 0;
-    transform: translateY(5px);
+@supports (animation-timeline: scroll()) {
+  .scroll-cue {
+    animation: scroll-cue-fade linear both;
+    animation-timeline: scroll(root);
+    animation-range: 0 160px;
   }
 }

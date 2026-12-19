@@ -17,8 +17,9 @@ export function shotFor(pathname: string): Shot {
   // «Туториалы» with its lessons shares the shot: opening a lesson doesn't fly the camera
   if (pathname.startsWith(routes.pricing) || pathname.startsWith(routes.learn)) return "right";
   if (pathname.startsWith(routes.resources)) return "left";
-  // Every auth screen keeps the same shot, so following a link from a letter doesn't move the camera
-  if (pathname.startsWith(routes.login) || pathname.startsWith(routes.verifyEmail) || pathname.startsWith(routes.resetPassword)) return "above";
+  // The admin panel and the legal documents too: open space, nothing behind the tables and the text
+  if (pathname.startsWith(routes.login) || pathname.startsWith(routes.admin.overview)) return "above";
+  if (Object.values(routes.legal).some((p) => pathname.startsWith(p))) return "above";
   return "home";
 }
 

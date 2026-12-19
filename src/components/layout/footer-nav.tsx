@@ -14,7 +14,7 @@ export function FooterNav({ title, links, guestOnly = false }: { title: string; 
   return (
     <div>
       <h2 className="font-display text-sm font-semibold text-fg">{title}</h2>
-      <ul className="mt-4 space-y-2.5">
+      <ul className="mt-3 space-y-2">
         {shown.map((l) => (
           <li key={l.href}>
             <HashLink href={l.href} className="text-sm text-muted transition hover:text-fg">
