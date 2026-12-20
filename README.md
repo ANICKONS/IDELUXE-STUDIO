@@ -410,11 +410,6 @@ npm run render --prefix tools/decor-render -- play lens # выборочно
 - **Поменять ключ или настройку**: впиши его в `.env.local` и выполни `npm run env:push` — ключи входа, ИИ, бота и Kinescope уйдут на сервер (пустые значения сервер не затирают), сайт перезапустится. Вручную: `ssh root@2.26.162.66`, `nano /etc/ideluxe/ideluxe.env`, `systemctl restart ideluxe`. `NEXT_PUBLIC_*` вшиваются при сборке: их меняй на сервере, потом `npm run deploy`.
 - **Логи и база**: `journalctl -u ideluxe -f` — журнал сайта. Копия базы сейчас: `systemctl start ideluxe-backup`; скачать себе: `scp root@2.26.162.66:/srv/ideluxe/backups/<файл> .`. Копии лежат на том же сервере: время от времени забирай свежую к себе.
 
-## Превью
-`https://preview.ideluxe.pro` — копия сайта, чтобы показать изменения до выкладки (`deploy/preview`). Работает на том же сервере рядом с рабочим сайтом и его не трогает: свой пользователь `ideluxe-preview`, папки `/srv/ideluxe-preview`, настройки `/etc/ideluxe-preview/preview.env`, пустая база (контент — из `content/seed`), служба `ideluxe-preview` на порту 3001 (меньше процессора и не больше 600 МБ памяти), свой файл nginx. Базу и настройки рабочего сайта она прочитать не может. Входа нет (ключей провайдеров, бота и ассистента в её настройках нет), поисковикам закрыта (`X-Robots-Tag: noindex`).
-- **Выложить на превью**: `npm run deploy:preview` — файлы с этого компьютера как есть (обычно ветка с изменениями). Сборка идёт с пониженным приоритетом, рабочий сайт не тормозит. Если новая версия не ответила, остаётся прежняя.
-- **Первый раз**: DNS-запись `preview` → `2.26.162.66`, затем `npm run deploy:preview -- --setup`. Сертификат HTTPS получается сам на любой выкладке, как только запись видна (`/usr/local/sbin/ideluxe-preview-https`, продлевает `certbot.timer`).
-- **Логи**: `journalctl -u ideluxe-preview -f`. **Выключить**: `systemctl disable --now ideluxe-preview` и `rm /etc/nginx/sites-enabled/ideluxe-preview.conf && systemctl reload nginx`.
 ## Производительность
 
 Сайт тяжёлый для видеокарты: стеклянные панели размывают то, что за ними, видео, анимации. Фон с планетой рисует кадры только в движении (см. «Космический фон»): ~0,1–0,2 мс видеокарты на кадр 2560×1440 (RTX 5070 Ti, EXT_disjoint_timer_query), в покое — ноль кадров. Поэтому:
