@@ -19,8 +19,8 @@ const faqLeft = Math.max(1, Math.floor((pricingFaq.length - 1) / 2));
  * Plans (content/plans.ts), built like the landing (its scale on big screens — `page-zoom`): the
  * heading, the free account and the three one-time options as cards and the coupon for past buyers
  * under them — together on the first screen of a desktop; then a compact comparison and questions
- * about buying. The space camera hangs the planet on the right (features/backdrop/camera.ts →
- * "right"), IDX FULL stands next to it.
+ * about buying. The space camera hangs the planet on the right (features/backdrop/scene-config.ts →
+ * "pricing"), IDX FULL stands next to it.
  */
 export default function PricingPage() {
   return (

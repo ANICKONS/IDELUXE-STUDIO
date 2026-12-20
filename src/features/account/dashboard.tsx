@@ -1,8 +1,7 @@
 import Link from "next/link";
 import { ArrowRight, ArrowUpRight, Check, Clapperboard, FolderDown, Lock, Package, Play, Sparkles, Ticket } from "lucide-react";
-import { TelegramIcon } from "@/components/icons";
 import { lessonHref, routes } from "@/config/routes";
-import { site } from "@/config/site";
+import { packRelease } from "@/content/pack";
 import { freeTier, plans } from "@/content/plans";
 import { planName } from "@/features/account/format";
 import { OpenChatButton } from "@/features/chat";
@@ -12,7 +11,7 @@ import { cn } from "@/lib/utils";
 import type { AccessInfo, Viewer } from "@/types/session";
 
 /**
- * «Моя студия» — "/" for a signed-in account (proxy.ts → app/home): the plan (bought for good) and
+ * «Мой IDX» — "/" for a signed-in account (proxy.ts → app/home): the plan (bought for good) and
  * what to add next, then the four parts of the platform, each open or showing what opens it.
  * Rendered on the server from the account's real access.
  */
@@ -88,7 +87,7 @@ function PlanCard({ access }: { access: AccessInfo }) {
 
       <p className={cn("mt-5 flex items-center gap-2 text-sm", access.pack ? "text-fg" : "text-dim")}>
         <FolderDown size={17} className={access.pack ? "text-accent" : ""} aria-hidden />
-        {access.pack ? "IDX PACK — твой навсегда" : "IDX PACK не куплен"}
+        {access.pack ? `IDX PACK ${packRelease.version} — твой навсегда` : "IDX PACK не куплен"}
       </p>
 
       <div className="mt-auto flex flex-col gap-2.5 pt-8 sm:flex-row lg:flex-col xl:flex-row">
@@ -206,11 +205,11 @@ function TileAction({ feature, open }: { feature: Feature; open: boolean }) {
     );
   }
   if (feature === "pack") {
-    // Pack files are handed out by IDELUXE until downloads move to the site
+    // The pack's page: its modules (and, until downloads move to the site, the way to get them in Telegram)
     return open ? (
-      <a href={site.telegram.personal.url} target="_blank" rel="noopener noreferrer" className={linkClass}>
-        <TelegramIcon size={14} /> Получить файлы
-      </a>
+      <Link href={routes.pack} className={linkClass}>
+        Открыть пак <ArrowUpRight size={16} />
+      </Link>
     ) : (
       <Link href={routes.pricing} className={linkClass}>
         Купить PACK <ArrowUpRight size={16} />

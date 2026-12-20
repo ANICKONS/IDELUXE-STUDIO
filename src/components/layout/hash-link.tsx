@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ComponentProps, MouseEvent } from "react";
 import { requestDeferredBlocks } from "@/lib/deferred-blocks";
+import { announceSceneJump } from "@/lib/scene-jump";
 
 /** How long to wait for a block that is still being built, in frames (~1 s). */
 const WAIT_FRAMES = 60;
@@ -27,6 +28,8 @@ export function HashLink({ href, onClick, ...props }: Omit<ComponentProps<typeof
     if (!hash || (path || pathname) !== pathname) return;
 
     e.preventDefault();
+    // The space camera flies straight to the block (lib/scene-jump.ts)
+    announceSceneJump(hash);
     if (window.location.hash !== `#${hash}`) window.history.pushState(null, "", `#${hash}`);
     if (!document.getElementById(hash)) requestDeferredBlocks();
     // Next frame: lets the mobile menu close first (it locks page scrolling while open) and

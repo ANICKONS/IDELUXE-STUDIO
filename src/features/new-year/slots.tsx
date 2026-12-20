@@ -4,7 +4,6 @@ import { heroDecor } from "@/features/new-year/hero-decor";
 import { LogoSnow } from "@/features/new-year/logo-snow";
 import { SantaHat } from "@/features/new-year/santa-hat";
 import { SnowCap } from "@/features/new-year/snow-cap";
-import { Snowfall } from "@/features/new-year/snowfall";
 import { Stockings } from "@/features/new-year/stockings";
 
 /*
@@ -12,11 +11,6 @@ import { Stockings } from "@/features/new-year/stockings";
  * (config.ts) every slot renders nothing or gives back the "no change" value, so switching it off
  * needs no edits anywhere else. Each place that uses a slot is marked «New Year theme».
  */
-
-/** Snow over the space backdrop and the fir on the planet: right after <Backdrop /> (site-shell.tsx). */
-export function NewYearSnowfall() {
-  return NEW_YEAR ? <Snowfall /> : null;
-}
 
 /** String lights under the header (components/layout/header/header.tsx). */
 export function NewYearGarland() {
@@ -50,6 +44,3 @@ export function NewYearStockings({ className }: { className?: string }) {
 
 /** The hero's 3D objects for the holidays, or null for the usual ones (features/landing/decor.ts). */
 export const newYearHeroDecor = NEW_YEAR ? heroDecor : null;
-
-/** Snow cover on the planet's land, 0–1 (Backdrop → `snow`). */
-export const newYearPlanetSnow = NEW_YEAR ? 1 : 0;

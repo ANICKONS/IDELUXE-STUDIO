@@ -22,7 +22,7 @@ export type LearnStats = {
   resume: { slug: string; title: string; section: string; position: number; share: number } | null;
 };
 
-/** What the profile («Достижения») and «Моя студия» show about the tutorials. */
+/** What the profile («Достижения») and «Мой IDX» show about the tutorials. */
 export function learnStats(userId: string, access: AccessInfo): LearnStats {
   const tutorials = publishedTutorials();
   const progress = progressFor(userId);

@@ -15,7 +15,7 @@ import { landingAnchors } from "@/config/routes";
  */
 export function HeroSection() {
   return (
-    <section id={landingAnchors.top} className="relative isolate px-4 pt-28 sm:pt-32 lg:pt-[5.5rem]">
+    <section data-scene="hero" id={landingAnchors.top} className="relative isolate px-4 pt-28 sm:pt-32 lg:pt-[5.5rem]">
       {/* 3D objects float behind the content */}
       <Decor3D items={heroDecor} className="-z-[5]" />
       {/* Desktop: at least a screen tall — the text on top, the window in the middle of what's left,

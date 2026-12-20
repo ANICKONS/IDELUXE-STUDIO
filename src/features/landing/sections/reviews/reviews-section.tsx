@@ -24,7 +24,7 @@ export function ReviewsSection() {
   const count = `${reviews.length} ${pluralRu(reviews.length, ["отзыв", "отзыва", "отзывов"])}`;
 
   return (
-    <section id={landingAnchors.reviews} className="section relative px-4">
+    <section data-scene="reviews" id={landingAnchors.reviews} className="section relative px-4">
       <div className="mx-auto max-w-6xl">
         <div className="flex flex-col gap-8 lg:flex-row lg:items-end lg:justify-between lg:gap-12">
           <SectionHeading

@@ -328,8 +328,8 @@ export function VfxView({ active, className, ...panel }: { active: boolean; clas
                 return (
                   <li key={s.label} className="flex items-center gap-1.5 rounded-md bg-white/[0.03] px-1.5 py-1 text-[10px] text-muted">
                     <Icon size={11} className="shrink-0 text-accent" />
-                    <span className="truncate">{s.label}</span>
-                    <span className="ml-auto font-mono text-[9px] text-dim">{formatNumber(s.value)}+</span>
+                    <span className="truncate">{s.short}</span>
+                    <span className="ml-auto font-mono text-[9px] whitespace-nowrap text-dim">{formatNumber(s.value)}+</span>
                   </li>
                 );
               })}

@@ -15,7 +15,7 @@ export function FaqSection() {
   const columns = [landingFaq.slice(0, left), landingFaq.slice(left)];
   return (
     // section-top: opening an answer changes the block's height; it shouldn't shift the block
-    <section id={landingAnchors.faq} className="section section-top relative px-4 [--section-content:39rem]">
+    <section data-scene="faq" id={landingAnchors.faq} className="section section-top relative px-4 [--section-content:39rem]">
       <div className="mx-auto max-w-6xl">
         <Chapter n={4} label="FAQ" />
         <SectionHeading ghost="FAQ" title="Частые вопросы" />

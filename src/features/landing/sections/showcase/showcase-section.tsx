@@ -20,7 +20,7 @@ const PARTS: { title: string; hint: string }[] = [
  */
 export function ShowcaseSection() {
   return (
-    <section id={landingAnchors.showcase} className="section relative px-4">
+    <section data-scene="showcase" id={landingAnchors.showcase} className="section relative px-4">
       <div className="mx-auto max-w-6xl">
         <Chapter n={1} label="Showcase" />
         <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)] lg:gap-6">

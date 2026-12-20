@@ -173,7 +173,7 @@ export function BuyCard({ plan, programs, promise, className }: { plan: Plan; pr
       <p className="flex items-center gap-2 text-[14px] text-muted">
         <Check size={16} className="shrink-0 text-accent" aria-hidden /> {promise}
       </p>
-      <PlanButton plan={plan} primary className="w-full" />
+      <PlanButton plan={plan} tone="primary" className="w-full" />
       {!checkout.open && <p className="-mt-1.5 text-center text-xs text-dim sm:col-start-2">Оплата на сайте откроется скоро</p>}
     </article>
   );

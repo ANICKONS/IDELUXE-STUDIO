@@ -17,7 +17,7 @@ const [footage, presets, textures, sounds] = packStats.map((s) => `${formatNumbe
  */
 export function PackSection() {
   return (
-    <section id={landingAnchors.pack} className="section relative px-4">
+    <section data-scene="pack" id={landingAnchors.pack} className="section relative px-4">
       <div className="mx-auto max-w-6xl">
         <Chapter n={2} label="IDX PACK" />
         <div className="grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-[minmax(0,1.12fr)_minmax(0,1fr)] lg:gap-x-6">

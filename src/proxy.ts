@@ -7,8 +7,8 @@ import { loginHref, routes } from "@/config/routes";
  * pages check the session for real):
  *  - "/" with a session cookie → the account's home (app/home) at the same URL; guests get the
  *    static landing;
- *  - the account's pages (home, profile, /admin) without a cookie → the sign-in page (/admin then
- *    checks for real that it's an admin).
+ *  - the account's pages (home, profile, the pack, /admin) without a cookie → the sign-in page
+ *    (/admin then checks for real that it's an admin).
  * A stale cookie (expired session) is harmless: the home page then shows the landing, and the
  * profile sends to sign-in, which this proxy never bounces back.
  */
@@ -20,13 +20,14 @@ export function proxy(request: NextRequest) {
     return signedIn ? NextResponse.rewrite(new URL(routes.dashboard, request.url)) : NextResponse.next();
   }
   if (!signedIn) {
-    // The panel brings the admin back to the page they asked for
-    const login = pathname.startsWith(routes.admin.overview) ? loginHref(pathname) : routes.login;
+    // The panel and the pack bring the visitor back to the page they asked for
+    const back = pathname.startsWith(routes.admin.overview) || pathname === routes.pack;
+    const login = back ? loginHref(pathname) : routes.login;
     return NextResponse.redirect(new URL(login, request.url));
   }
   return NextResponse.next();
 }
 
 export const config = {
-  matcher: ["/", "/home", "/profile", "/admin/:path*"],
+  matcher: ["/", "/home", "/profile", "/pack", "/admin/:path*"],
 };

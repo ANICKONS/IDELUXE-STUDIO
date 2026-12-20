@@ -22,6 +22,16 @@ export function formatRub(value: number): string {
   return `${formatNumber(value)}${NBSP}₽`;
 }
 
+/**
+ * A file's size in binary units, as Windows Explorer and the browsers' downloads show it:
+ * 42 239 527 483 → "39,3 ГБ", from 100 GB whole: "203 ГБ", under 1 GB in MB: "672 МБ".
+ */
+export function formatSize(bytes: number): string {
+  const gb = bytes / 1024 ** 3;
+  if (gb >= 100) return `${formatNumber(gb)}${NBSP}ГБ`;
+  if (gb >= 1) return `${(Math.round(gb * 10) / 10).toFixed(1).replace(".", ",")}${NBSP}ГБ`;
+  return `${formatNumber(bytes / 1024 ** 2)}${NBSP}МБ`;
+}
 /** Seconds → "m:ss" (from an hour on "h:mm:ss"): 65 → "1:05", 3725 → "1:02:05". */
 export function formatClock(seconds: number): string {
   const s = Math.max(0, Math.round(seconds));

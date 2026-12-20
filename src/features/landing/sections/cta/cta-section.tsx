@@ -9,7 +9,7 @@ import { site } from "@/config/site";
 
 export function CtaSection() {
   return (
-    <section className="section relative px-4">
+    <section data-scene="cta" className="section relative px-4">
       <div className="glass reveal relative mx-auto max-w-6xl overflow-hidden rounded-[2.5rem] px-6 py-16 text-center sm:px-12 sm:py-24">
         {/* «бэк», recoloured into the palette.
             -z-20 keeps the video under the glass rim (::before) but above the card background. */}

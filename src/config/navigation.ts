@@ -33,11 +33,11 @@ export const mainNav: NavItem[] = [
 const isLandingAnchor = (item: NavItem) => item.href.startsWith(`${routes.home}#`);
 
 /**
- * Header menu for a signed-in account: "/" is its home then (proxy.ts), the landing's blocks are
- * gone, so the menu leads to the platform's sections.
+ * Header menu for a signed-in account: "/" is its home then (proxy.ts), «Мой IDX», the landing's
+ * blocks are gone, so the menu leads to the platform's sections.
  */
 export const appNav: NavItem[] = [
-  { label: "Главная", href: routes.home },
+  { label: "Мой IDX", href: routes.home },
   { label: "Туториалы", href: routes.learn },
   { label: "Ресурсы", href: routes.resources },
   { label: "Тарифы", href: routes.pricing, highlight: true },
@@ -45,7 +45,7 @@ export const appNav: NavItem[] = [
 
 /** Footer «Навигация» column for a signed-in account (the guest one is in footerNav). */
 export const appFooterLinks: NavLink[] = [
-  { label: "Моя студия", href: routes.home },
+  { label: "Мой IDX", href: routes.home },
   { label: "Профиль", href: routes.profile },
 ];
 

@@ -27,7 +27,7 @@ const FRAME = feedMedia("edits", "glitch-finale").poster;
  */
 export function BaseSection() {
   return (
-    <section id={landingAnchors.base} className="section relative px-4">
+    <section data-scene="base" id={landingAnchors.base} className="section relative px-4">
       <div className="mx-auto max-w-6xl">
         <Chapter n={3} label="IDX BASE" />
         <div className="grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.12fr)] lg:gap-x-6">

@@ -6,7 +6,8 @@
   "scripts": {
     "render": "node render.mjs",
     "brand": "node brand.mjs",
-    "bot-banner": "node bot-banner.mjs"
+    "bot-banner": "node bot-banner.mjs",
+    "stills": "node scene-stills.mjs"
   },
   "dependencies": {
     "playwright-core": "1.63.0",

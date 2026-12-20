@@ -17,7 +17,7 @@ export const metadata: Metadata = {
  * «Туториалы» (features/learn): the catalog of lessons by section. Checked on the server per
  * request: anyone sees what's in it, the account's progress comes along; what each lesson opens is
  * decided on its own page (lib/access-rules.ts → canWatchTutorial). The space camera hangs the
- * planet on the right (features/backdrop/camera.ts → "right").
+ * planet on the right (features/backdrop/scene-config.ts → "learn").
  */
 export default async function LearnPage() {
   const viewer = await getViewer();

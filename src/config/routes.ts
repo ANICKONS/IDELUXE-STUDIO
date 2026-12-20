@@ -13,6 +13,8 @@ export const routes = {
   /** Sign-in and sign-up in one (Telegram, Google, Yandex): the first sign-in creates the account. */
   login: "/login",
   profile: "/profile",
+  /** IDX PACK of an account that owns it: its modules to download (others are sent to the plans). */
+  pack: "/pack",
   legal: {
     offer: "/legal/offer",
     privacy: "/legal/privacy",
@@ -74,6 +76,12 @@ export const resourceHref = (id: string) => `${routes.resources}?r=${encodeURICo
 export const resourceDownloadHref = (item: string, build: string, os: "win" | "mac") =>
   `/api/resources/download?${new URLSearchParams({ item, build, os }).toString()}`;
 
+/**
+ * The site's own download link of an IDX PACK module (content/pack.ts → packModules). The handler
+ * (app/api/pack/download: checks PACK, then sends to a temporary link of the archive) comes with
+ * the storage; until then the pack's page doesn't show these links (packDownloads.open).
+ */
+export const packDownloadHref = (module: string) => `/api/pack/download?${new URLSearchParams({ m: module }).toString()}`;
 /** An account's card in /admin. */
 export const adminUserHref = (id: string) => `${routes.admin.users}/${encodeURIComponent(id)}`;
 

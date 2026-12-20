@@ -219,26 +219,84 @@
       0 24px 60px -24px rgb(0 0 0 / 0.75);
   }
 
-  /* The coupon for past buyers (/pricing, features/pricing/offers.tsx). Desktop: two parts torn
-     along a dashed line (the stub's left border), a round notch cut out of the top and the bottom
-     edge where the line meets them. --coupon-stub: the stub's width, its grid column */
-  .coupon {
-    --coupon-stub: 28rem;
+  /* ── IDX panels (the IDX kit's glass: IDX CARDS/IDX KIT/idx-glass.css) ──
+     A glass panel with a light edge instead of a border: the edge is a 1px masked gradient
+     (::before of .glass, --edge, --rim thick), white and brightest near the top-left corner, warm
+     at the bottom-right. A reflection falls from the top-left corner (--light at --shine), a faint
+     tint runs across (--tone). Put it on a `.glass` element: it keeps the glass's cursor light,
+     page transitions and quality levels.
+     `.panel-art` inside: the panel's picture (an opaque WebP, its art in the top right) with the
+     reflection and the inner light over it — the panel's own background and inset shadows are under
+     the picture, so they're repeated on its ::after (--panel-inset). With a picture the panel
+     doesn't blur: nothing shows through. `.panel-gold`: the best offer — a gold edge, warm light,
+     a gold glow around. */
+  .panel {
+    --rim: 1px;
+    --edge: linear-gradient(132deg, #ffffff52 0%, #fff 4%, #ffffff26 13%, #ffffff15 36%, #ffffff0f 65%, #fff5dc4d 88%, #ffe1aeb3 96%, #fff2 100%);
+    --shine: 0.15;
+    --tone: rgb(14 15 19 / 0.18);
+    --light: 255 255 255;
+    --panel-inset: inset 0 1px 1px #ffffff38, inset 0 0 23px #ffffff08, inset 0 -1px 1px #ffffff0f;
+    --panel-drop: 0 14px 32px #0006;
+    border-color: transparent;
+    background:
+      radial-gradient(95% 56% at 0% 0%, rgb(var(--light) / var(--shine)), transparent 57%),
+      linear-gradient(160deg, rgb(255 255 255 / 0.025), var(--tone) 50%, #ffffff03),
+      linear-gradient(#10111680, #090a0d99);
+    backdrop-filter: blur(14px) saturate(115%);
+    box-shadow: var(--panel-inset), var(--panel-drop);
   }
-  @media (min-width: 64rem) {
-    .coupon {
-      /* The tear line: the stub's column plus the coupon's right padding (sm:px-7) from the right */
-      --coupon-cut: calc(100% - var(--coupon-stub) - 1.75rem);
-      -webkit-mask:
-        radial-gradient(circle 11px at var(--coupon-cut) 0, #0000 10px, #000 11px) top / 100% 51% no-repeat,
-        radial-gradient(circle 11px at var(--coupon-cut) 100%, #0000 10px, #000 11px) bottom / 100% 51% no-repeat;
-      mask:
-        radial-gradient(circle 11px at var(--coupon-cut) 0, #0000 10px, #000 11px) top / 100% 51% no-repeat,
-        radial-gradient(circle 11px at var(--coupon-cut) 100%, #0000 10px, #000 11px) bottom / 100% 51% no-repeat;
-    }
+  .panel::before {
+    padding: var(--rim);
+    background: var(--edge);
+  }
+  .panel:has(> .panel-art) {
+    backdrop-filter: none;
+  }
+  .panel-art {
+    position: absolute;
+    inset: 0;
+    z-index: -2;
+    overflow: hidden;
+    border-radius: inherit;
+    background: #0b0b0d;
+    pointer-events: none;
+  }
+  .panel-art > img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: 100% 0;
+    user-select: none;
+  }
+  .panel-art::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background:
+      radial-gradient(95% 56% at 0% 0%, rgb(var(--light) / var(--shine)), transparent 57%),
+      linear-gradient(160deg, rgb(255 255 255 / 0.025), var(--tone) 50%, #ffffff03);
+    box-shadow: var(--panel-inset);
+  }
+  .panel-gold {
+    --rim: 1.5px;
+    --tone: rgb(12 8 4 / 0.2);
+    --light: 255 207 140;
+    --shine: 0.29;
+    --edge: linear-gradient(135deg, #fff4d7 3%, #d99a5066 23%, #ffdc9c 42%, #fff4d7 50%, #e6a55899 64%, #fff1c8 91%, #e59e58 99%);
+    --panel-inset: inset 0 1px 4px #fff3ccba, inset 0 0 24px #ffb8574d;
+    --panel-drop: 0 0 9px #ffb75555, 0 0 38px #f29e3629, 0 14px 32px #0006;
   }
 
-  /* ── Buttons ── */
+  /* ── Buttons ──
+     The IDX kit's keys (idx-glass.css): no border, a light edge instead (::before, a 1px masked
+     gradient, --edge), a lit top and a soft shadow. Glass — the smoked see-through key; ivory — the
+     main action; gold — the best offer's (IDX FULL). They rise a little on hover and press in on a
+     click. The 1px transparent border keeps the size of a bordered key: a `border-*` colour
+     utility (e.g. a «watched» state) shows a coloured rim on top. */
   .btn {
     @apply inline-flex items-center justify-center gap-2 rounded-full font-semibold whitespace-nowrap transition duration-200 select-none;
     @apply disabled:pointer-events-none disabled:opacity-50;
@@ -253,90 +311,105 @@
     @apply h-13 px-7 text-base;
   }
 
-  /* Main action: an ivory, softly lit "pressable" key with dark text — no coloured glow. A faint
-     champagne bloom underneath, it sinks on hover/press. */
-  .btn-primary {
-    color: var(--color-ink-950);
-    border: 1px solid rgb(255 255 255 / 0.7);
-    background: linear-gradient(180deg, #fdfbf7 0%, #f0ebe1 52%, #ddd5c6 100%);
-    box-shadow:
-      inset 0 1px 0 #fff,
-      inset 0 -3px 8px rgb(150 125 85 / 0.22),
-      0 1px 2px rgb(0 0 0 / 0.45),
-      0 12px 32px -12px rgb(var(--rgb-accent-soft) / 0.4);
-  }
-  .btn-primary:hover {
-    transform: translateY(1px) scale(0.985);
-    background: linear-gradient(180deg, #ffffff 0%, #f5f1e8 52%, #e4ddcf 100%);
-    box-shadow:
-      inset 0 1px 0 #fff,
-      inset 0 -3px 8px rgb(150 125 85 / 0.18),
-      0 1px 2px rgb(0 0 0 / 0.4),
-      0 8px 22px -12px rgb(var(--rgb-accent-soft) / 0.45);
-  }
-  .btn-primary:active {
-    transform: translateY(2px) scale(0.97);
-    box-shadow:
-      inset 0 1px 0 rgb(255 255 255 / 0.8),
-      inset 0 -2px 6px rgb(150 125 85 / 0.28),
-      0 2px 6px -3px rgb(0 0 0 / 0.5);
-  }
-
-  /* Second action: a dark graphite key, the pair of the ivory one, frosted like the header. Its fill
-     is dense on its own: inside a scroll-revealed block (.reveal animates opacity, which makes the
-     block a "backdrop root") the blur sees nothing behind it, and a see-through button let the page
-     show through. A lit top edge, a soft shadow; on hover a warm light rises from its top edge
-     (::after, so it fades in) and the rim turns champagne, on press it sinks like the ivory key. */
-  .btn-glass {
+  .btn-glass,
+  .btn-primary,
+  .btn-gold {
     position: relative;
     isolation: isolate;
-    color: var(--color-fg);
-    background-color: rgb(17 18 22 / 0.86);
-    background-image: linear-gradient(180deg, rgb(255 255 255 / 0.075) 0%, rgb(255 255 255 / 0.02) 55%, rgb(255 255 255 / 0) 100%);
-    border: 1px solid rgb(255 255 255 / 0.11);
-    box-shadow:
-      inset 0 1px 0 rgb(255 255 255 / 0.1),
-      0 1px 2px rgb(0 0 0 / 0.45),
-      0 10px 26px -14px rgb(0 0 0 / 0.9);
-    backdrop-filter: blur(20px) saturate(130%);
+    border: 1px solid transparent;
   }
-  .btn-glass::after {
+  .btn-glass::before,
+  .btn-primary::before,
+  .btn-gold::before {
     content: "";
     position: absolute;
-    inset: 0;
+    inset: -1px;
     z-index: -1;
     border-radius: inherit;
-    background: radial-gradient(90% 120% at 50% 0%, rgb(var(--rgb-accent) / 0.26), rgb(var(--rgb-accent) / 0.07) 55%, transparent 85%);
-    opacity: 0;
-    transition: opacity 0.3s ease;
+    padding: 1px;
+    background: var(--edge);
+    -webkit-mask:
+      linear-gradient(#000 0 0) content-box,
+      linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask-composite: exclude;
     pointer-events: none;
   }
-  .btn-glass:hover {
-    border-color: rgb(var(--rgb-accent-soft) / 0.36);
-    box-shadow:
-      inset 0 1px 0 rgb(var(--rgb-accent-soft) / 0.24),
-      0 1px 2px rgb(0 0 0 / 0.45),
-      0 12px 28px -14px rgb(var(--rgb-accent) / 0.4);
+  @media (hover: hover) {
+    .btn-glass:hover,
+    .btn-primary:hover,
+    .btn-gold:hover {
+      transform: translateY(-2px);
+    }
   }
-  .btn-glass:hover::after {
-    opacity: 1;
+  .btn-glass:active,
+  .btn-primary:active,
+  .btn-gold:active {
+    transform: translateY(1px);
   }
-  .btn-glass:active {
-    transform: translateY(1px) scale(0.98);
+  @media (prefers-reduced-motion: reduce) {
+    .btn-glass:hover,
+    .btn-primary:hover,
+    .btn-gold:hover,
+    .btn-glass:active,
+    .btn-primary:active,
+    .btn-gold:active {
+      transform: none;
+    }
+  }
+
+  /* Second action: smoked glass over a blur (inside a card it frosts the card), a champagne edge */
+  .btn-glass {
+    --edge: linear-gradient(165deg, #fff6dba8, #fff6e83d 31%, #ffffff21 56%, #f7ddb961 88%, #fff7e2a8);
+    color: var(--color-fg);
+    font-weight: 500;
+    background: linear-gradient(112deg, #ffffff0b, #ffffff01 48%, #fff5d509), #07070b52;
     box-shadow:
-      inset 0 1px 3px rgb(0 0 0 / 0.5),
-      0 1px 2px rgb(0 0 0 / 0.45);
+      inset 0 1px 1px #fff2,
+      inset 0 -1px 3px #ffffff0a,
+      0 4px 12px #0002;
+    backdrop-filter: blur(10px) saturate(115%);
+  }
+  @media (hover: hover) {
+    .btn-glass:hover {
+      background-color: #ffffff19;
+    }
+  }
+
+  /* Main action: an ivory key with dark text */
+  .btn-primary {
+    --edge: linear-gradient(#fff9, #ffffff05 63%, #ffe7b984);
+    color: #14100e;
+    background: linear-gradient(180deg, #fffdf6, #e6ded2);
+    box-shadow:
+      inset 0 2px 2px #fff,
+      0 4px 22px #ffe0af22;
+  }
+
+  /* The best offer's action (IDX FULL): a gold key */
+  .btn-gold {
+    --edge: linear-gradient(#fff9, #ffffff05 63%, #ffe7b984);
+    color: #211609;
+    background: linear-gradient(180deg, #ffe1a9 0%, #ebc07c 54%, #dbab65 100%);
+    box-shadow:
+      inset 0 2px 2px #fff6da99,
+      inset 0 -2px 3px #8d52182b,
+      0 4px 20px #f8b55638;
+  }
+  @media (hover: hover) {
+    .btn-primary:hover,
+    .btn-gold:hover {
+      box-shadow:
+        inset 0 2px 2px #fff9,
+        0 3px 25px #ffd48655;
+    }
   }
 
   /* ── Quality (lib/quality.ts → html[data-quality]) ──
-     Glass re-blurs the moving backdrop on every frame, the film grain blends over the whole of it:
-     the GPU's heaviest work. Integrated graphics (medium) get a lighter blur and no grain; weak or
-     software rendering (low) no backdrop blur at all — the glass gets the denser fill of the
-     floating header instead, so text stays as readable — and sharp, still decor. */
-  html[data-quality="medium"] [data-grain],
-  html[data-quality="low"] [data-grain] {
-    display: none;
-  }
+     Glass re-blurs what's behind it whenever it moves over it (scrolling): on integrated graphics
+     (medium) a lighter blur; weak or software rendering (low) no backdrop blur at all — the glass
+     gets the denser fill of the floating header instead, so text stays as readable — and sharp,
+     still decor. */
   html[data-quality="medium"] .glass {
     backdrop-filter: blur(14px);
   }
@@ -355,6 +428,10 @@
     background:
       linear-gradient(165deg, rgb(255 255 255 / 0.05) 0%, rgb(255 255 255 / 0) 45%, rgb(var(--rgb-frost) / 0.03) 100%),
       rgb(13 14 17 / 0.9);
+  }
+  /* Without the blur the smoked fill would show the page sharp behind it: as dense as the header */
+  html[data-quality="low"] .btn-glass {
+    background-color: rgb(15 16 20 / 0.92);
   }
   html[data-quality="low"] .plan-featured {
     background:

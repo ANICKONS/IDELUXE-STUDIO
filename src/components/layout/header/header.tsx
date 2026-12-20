@@ -126,11 +126,12 @@ export function Header() {
 
   // On the landing the tab of the block on screen; elsewhere a page's tab by the path («Тарифы»
   // has both: its block on the landing, its page). Landing anchors are never active off the landing.
+  // The pack's page opens from «Мой IDX» and has no tab of its own: it keeps «Мой IDX» lit.
   const isActive = useCallback(
     (item: NavItem) => {
       if (isLanding && item.section) return section === item.section;
       if (item.href.includes("#")) return false;
-      return item.href === routes.home ? pathname === routes.home : pathname.startsWith(item.href);
+      return item.href === routes.home ? pathname === routes.home || pathname === routes.pack : pathname.startsWith(item.href);
     },
     [isLanding, section, pathname],
   );

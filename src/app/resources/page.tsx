@@ -12,7 +12,7 @@ export const metadata: Metadata = {
  * «Ресурсы» (features/resources): the hub of programs, plugins and extensions. Checked on the server
  * per request: anyone sees what's in it, the direct links go only to the accounts an item is open
  * for (lib/access-rules.ts → canOpenResource). The space camera hangs the planet on the left
- * (features/backdrop/camera.ts → "left").
+ * (features/backdrop/scene-config.ts → "resources").
  */
 export default async function ResourcesPage() {
   const viewer = await getViewer();
