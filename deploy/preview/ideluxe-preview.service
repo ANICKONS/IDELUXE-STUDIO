@@ -1,0 +1,35 @@
+# The preview copy of the site (deploy/preview/setup.sh, README → «Превью»): next start behind nginx
+# on port 3001, from the preview's current release (/srv/ideluxe-preview/current). Its own user,
+# settings and database: it can't read the live site's. Logs: journalctl -u ideluxe-preview
+# (-H localhost: see deploy/ideluxe.service)
+[Unit]
+Description=IDELUXE STUDIO preview (Next.js)
+After=network.target
+
+[Service]
+Type=simple
+User=ideluxe-preview
+Group=ideluxe-preview
+WorkingDirectory=/srv/ideluxe-preview/current
+EnvironmentFile=/etc/ideluxe-preview/preview.env
+Environment=NODE_ENV=production
+Environment=NODE_OPTIONS=--dns-result-order=ipv4first
+ExecStart=/usr/bin/node node_modules/next/dist/bin/next start -H localhost -p 3001
+Restart=always
+RestartSec=3
+SuccessExitStatus=143
+# The live site comes first: the preview gets less CPU when both are busy and can't take its memory
+CPUWeight=50
+MemoryMax=600M
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+LockPersonality=true
+
+[Install]
+WantedBy=multi-user.target

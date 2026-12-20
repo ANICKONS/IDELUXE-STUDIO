@@ -11,6 +11,7 @@
     "check": "npm run lint && npm run typecheck",
     "kinescope:drm": "node scripts/kinescope-drm.mjs",
     "deploy": "node scripts/deploy.mjs",
+    "deploy:preview": "node scripts/deploy.mjs --preview",
     "env:push": "node scripts/push-env.mjs"
   },
   "dependencies": {
